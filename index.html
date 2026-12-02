@@ -270,6 +270,16 @@ a{color:inherit}
 header.top{background:var(--ink);color:#fff;padding:14px 20px 0}
 .top-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;max-width:1280px;margin:0 auto}
 .top h1{font-size:19px;font-weight:600;margin:0;letter-spacing:.2px}
+.sync{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:#D6E0E5;text-decoration:none;border:1px solid #4A5C66;border-radius:20px;padding:2px 10px 2px 8px;white-space:nowrap}
+.sync::before{content:"";width:8px;height:8px;border-radius:50%;background:#7D8E96}
+.sync[data-s="ok"]::before{background:#5BC48A} .sync[data-s="sending"]::before{background:#E8C21A}
+.sync[data-s="offline"]::before{background:#EB8A2F} .sync[data-s="error"]::before{background:#E5584F}
+.gate{background:#FFF8E6;border:1px solid #F0D48A;border-radius:var(--r-md);padding:12px 14px;margin-bottom:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.gate b{flex-basis:100%}
+.gate input{border:1px solid var(--line);border-radius:var(--r-sm);padding:8px 10px;width:160px}
+.syncbox .f{max-width:none}
+.syncbox .fg{grid-template-columns:2fr 1fr}
+@media (max-width:700px){.syncbox .fg{grid-template-columns:1fr} .sync{order:3}}
 .top .ver{font-size:12px;color:#AFC0C8;border:1px solid #4A5C66;border-radius:20px;padding:1px 9px}
 .top .spacer{flex:1}
 .month{display:flex;align-items:center;gap:6px;font-size:14px;color:#D6E0E5}
@@ -372,7 +382,7 @@ legend{font-weight:600;font-size:14px;color:var(--muted);margin-bottom:6px;paddi
 
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);opacity:0;background:var(--ink);color:#fff;padding:10px 18px;border-radius:var(--r-sm);transition:.25s;z-index:50;pointer-events:none}
 .toast.on{opacity:1;transform:translateX(-50%)}
-.drop{border:2px dashed var(--line);border-radius:var(--r-md);padding:28px;text-align:center;background:var(--panel);cursor:pointer}
+.drop{display:block;border:2px dashed var(--line);border-radius:var(--r-md);padding:28px;text-align:center;background:var(--panel);cursor:pointer}
 .drop.over{border-color:var(--ink);background:#F1F5F7}
 .stack > * + *{margin-top:16px}
 .note{font-size:13.5px;color:var(--muted)}
@@ -479,7 +489,7 @@ legend{font-weight:600;font-size:14px;color:var(--muted);margin-bottom:6px;paddi
 <body>
 <header class="top">
   <div class="top-row">
-    <h1>บันทึกข้อมูลผลิต</h1><span class="ver" id="ver"></span>
+    <h1>บันทึกข้อมูลผลิต</h1><span class="ver" id="ver"></span><a class="sync" id="syncPill" href="#data"></a>
     <span class="spacer"></span>
     <div class="month">
       <button type="button" id="mPrev" aria-label="เดือนก่อนหน้า">‹</button>
@@ -519,8 +529,9 @@ legend{font-weight:600;font-size:14px;color:var(--muted);margin-bottom:6px;paddi
 
 <script>
 'use strict';
-const VERSION = 'v1.3';
+const VERSION = 'v2.0';
 const CHANGELOG = [
+  ['v2.0', '2 ธ.ค. 2026', 'เชื่อม Google Sheets: ทุกเครื่องเห็นข้อมูลเดียวกัน บันทึกแล้วส่งขึ้นชีตทันที ออฟไลน์ได้ (ส่งเมื่อกลับมาออนไลน์) ใช้รหัสทีม'],
   ['v1.3', '2 ธ.ค. 2026', 'รองรับมือถือ แท็บเล็ต คอมพิวเตอร์: การ์ดรายการบนมือถือ ปุ่มบันทึกลอย ฟอร์มเต็มจอ แถบหัวติดด้านบน ปุ่มกดใหญ่ขึ้น'],
   ['v1.2', '2 ธ.ค. 2026', 'รวมทุกอย่างเป็นไฟล์ index.html ไฟล์เดียว แก้ PLImporter is not defined และข้อมูลไม่ขึ้นเมื่อเปิดไฟล์เดี่ยว'],
   ['v1.1', '2 ธ.ค. 2026', 'ใส่ข้อมูลจากไฟล์ Excel 2026 มาในเว็บ เปิดครั้งแรกเห็นข้อมูลทันที + ปุ่มโหลดข้อมูลตั้งต้นใหม่'],
@@ -669,7 +680,7 @@ function go() {
 window.addEventListener('hashchange', go);
 
 function render() {
-  rail(); lists();
+  rail(); lists(); syncPill();
   if (CUR === 'dash') renderDash(); else if (CUR === 'data') renderData(); else renderLine(CUR);
 }
 
@@ -693,7 +704,7 @@ function renderLine(k) {
   rows.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const numCols = L.cols.map(c => ['n'].includes(c[2]));
   const totals = L.cols.map((c, i) => numCols[i] ? rows.reduce((a, r) => a + N(cellVal(r, c)), 0) : null);
-  el.innerHTML = `
+  el.innerHTML = `${gateHTML()}
     <div class="head">
       <div class="grow"><h2>${L.title} · ${monthName(MONTH)}</h2><p>${L.desc}</p></div>
       <input class="search" type="search" placeholder="ค้นหา ลูกค้า / PO / Lot" value="${esc(FILTER[k] || '')}" aria-label="ค้นหา">
@@ -805,14 +816,14 @@ $('#frm').addEventListener('submit', e => {
     r.id = uid(); r.createdAt = new Date().toISOString(); list.push(r);
   }
   r.updatedAt = new Date().toISOString();
-  save(); $('#dlg').close();
+  save(); enqueue({ action: 'upsert', line: FORM.k, record: r }); $('#dlg').close();
   if (r.date.slice(0, 7) !== MONTH) setMonth(r.date.slice(0, 7)); else render();
   toast('บันทึก' + LINES[FORM.k].name + ' ' + dmy(r.date) + ' แล้ว');
 });
 $('#dlgCancel').onclick = $('#dlgX').onclick = () => $('#dlg').close();
 $('#dlgDel').onclick = () => {
   if (!confirm('ลบบันทึก' + LINES[FORM.k].name + ' วันที่ ' + dmy(FORM.rec.date) + ' ?')) return;
-  DB[FORM.k] = DB[FORM.k].filter(x => x.id !== FORM.rec.id); save(); $('#dlg').close(); render(); toast('ลบรายการแล้ว');
+  DB[FORM.k] = DB[FORM.k].filter(x => x.id !== FORM.rec.id); save(); enqueue({ action: 'delete', line: FORM.k, id: FORM.rec.id }); $('#dlg').close(); render(); toast('ลบรายการแล้ว');
 };
 
 /* datalist จากข้อมูลที่มี */
@@ -849,7 +860,7 @@ function renderDash() {
   const el = $('#p-dash'), m = monthStats(MONTH);
   const total = ORDER.reduce((a, k) => a + DB[k].length, 0);
   if (!total) {
-    el.innerHTML = `<div class="head"><div class="grow"><h2>ภาพรวมการผลิต</h2><p>เริ่มจากนำเข้าไฟล์ Excel บันทึกผลิตที่มีอยู่ หรือบันทึกใหม่ทีละไลน์</p></div></div>
+    el.innerHTML = `${gateHTML()}<div class="head"><div class="grow"><h2>ภาพรวมการผลิต</h2><p>เริ่มจากนำเข้าไฟล์ Excel บันทึกผลิตที่มีอยู่ หรือบันทึกใหม่ทีละไลน์</p></div></div>
       <div class="empty"><h3>ยังไม่มีข้อมูลในเครื่องนี้</h3><p>กดปุ่มด้านล่าง หรือไปที่หน้า ข้อมูล → โหลดข้อมูลตั้งต้นจาก Excel 2026</p><p>นำเข้าไฟล์ "แผนผลิต 2026.xlsx" (ชีต บันทึกผลิต 2026 + แผนผลิต 2026) เพื่อดึงข้อมูลทั้งปีเข้ามาในครั้งเดียว</p>
       <p><a class="btn pri" href="#data">นำเข้าไฟล์ Excel</a> &nbsp; <a class="btn" href="#steam">บันทึกไลน์นึ่ง</a></p></div>`;
     return;
@@ -873,7 +884,7 @@ function renderDash() {
   m.st.forEach(r => add(r.customer, 'rice', N(r.riceKg))); m.cu.forEach(r => add(r.customer, 'cut', N(r.outputKg)));
   m.pk.forEach(r => add(r.customer, 'packed', sumBy(r.items, 'packed')));
 
-  el.innerHTML = `
+  el.innerHTML = `${gateHTML()}
     <div class="head"><div class="grow"><h2>ภาพรวม · ${monthName(MONTH)}</h2><p>ตัวเลขรวมของเดือนจากทั้ง 5 ไลน์ ข้อมูลบันทึกล่าสุด ${dmy(ORDER.map(k => DB[k].reduce((a, r) => r.date > a ? r.date : a, '')).sort().pop())}</p></div>
       <button class="btn" id="xMonth">ส่งออก Excel เดือนนี้</button></div>
     <div class="flow">
@@ -933,8 +944,9 @@ function renderData() {
   const el = $('#p-data');
   const cnt = ORDER.map(k => `${LINES[k].name} ${DB[k].length}`).join(' · ');
   el.innerHTML = `
-  <div class="head"><div class="grow"><h2>ข้อมูล</h2><p>ข้อมูลเก็บในเบราว์เซอร์ของเครื่องนี้ (${cnt}) — สำรองเป็นไฟล์เป็นประจำ</p></div></div>
+  <div class="head"><div class="grow"><h2>ข้อมูล</h2><p>${syncOn() ? 'ข้อมูลเก็บใน Google Sheets และสำเนาในเครื่องนี้' : 'ข้อมูลเก็บในเบราว์เซอร์ของเครื่องนี้'} (${cnt})</p></div></div>
   <div class="stack">
+    ${syncCard()}
     <div class="card"><h3>นำเข้าจากไฟล์ Excel</h3>
       <p class="note">ใช้ไฟล์รูปแบบเดิม (ชีต "บันทึกผลิต 2026" และ "แผนผลิต 2026") ระบบจะอ่านทุกวันในชีตและรายการสั่งผลิต (ลูกค้า / SO / PO / สินค้า)</p>
       <label class="drop" id="drop"><input type="file" id="xfile" accept=".xlsx,.xlsm,.xls" hidden>
@@ -960,6 +972,7 @@ function renderData() {
     <div class="card"><h3>ล้างข้อมูล</h3><p class="note">ลบข้อมูลทั้งหมดในเครื่องนี้ (สำรองก่อนทุกครั้ง)</p><button class="btn danger" id="wipe">ลบข้อมูลทั้งหมดในเครื่องนี้</button></div>
     <div class="card"><h3>เวอร์ชัน</h3>${CHANGELOG.map(c => `<div class="kv"><span><b>${c[0]}</b> · ${c[1]}</span><span>${esc(c[2])}</span></div>`).join('')}</div>
   </div>`;
+  bindSyncCard();
   const drop = $('#drop'), xf = $('#xfile');
   xf.onchange = () => xf.files[0] && readExcel(xf.files[0]);
   ['dragover','dragenter'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('over'); }));
@@ -968,21 +981,21 @@ function renderData() {
   $('#xAll').onclick = () => exportExcel(); $('#xCur').onclick = () => exportExcel(MONTH);
   $('#bJson').onclick = backup;
   $('#rJson').onchange = e => restore(e.target.files[0]);
-  const rs = $('#reseed'); if (rs) rs.onclick = () => { if (confirm('แทนที่ข้อมูลทั้งหมดในเครื่องนี้ด้วยข้อมูลตั้งต้นจากไฟล์ Excel 2026?')) { loadSeed(); setMonth(MONTH); toast('โหลดข้อมูลตั้งต้นแล้ว'); } };
-  $('#wipe').onclick = () => { if (confirm('ลบข้อมูลทั้งหมดในเครื่องนี้? กู้คืนได้เฉพาะจากไฟล์สำรอง')) { DB = blankDB(); save(); render(); toast('ลบข้อมูลแล้ว'); } };
+  const rs = $('#reseed'); if (rs) rs.onclick = () => { if (confirm('แทนที่ข้อมูลทั้งหมดในเครื่องนี้ด้วยข้อมูลตั้งต้นจากไฟล์ Excel 2026?' + syncNote())) { loadSeed(); pushAll(); setMonth(MONTH); toast('โหลดข้อมูลตั้งต้นแล้ว'); } };
+  $('#wipe').onclick = () => { if (confirm('ลบข้อมูลทั้งหมดในเครื่องนี้? กู้คืนได้เฉพาะจากไฟล์สำรอง' + syncNote())) { DB = blankDB(); save(); pushAll(); render(); toast('ลบข้อมูลแล้ว'); } };
   $('#addOrder').onclick = () => {
     const customer = prompt('ลูกค้า (เช่น CL, WG, TP)'); if (!customer) return;
     const po = prompt('PO'); if (!po) return;
     const so = prompt('SO (ถ้ามี)') || '';
     const items = (prompt('รายการสินค้า (คั่นด้วย ; )') || '').split(';').map(s => s.trim()).filter(Boolean).map(p => ({ product: p, pack: '' }));
-    DB.orders.unshift({ customer: customer.trim(), po: po.trim(), so: so.trim(), items }); save(); renderData(); toast('เพิ่ม PO ' + po + ' แล้ว');
+    DB.orders.unshift({ customer: customer.trim(), po: po.trim(), so: so.trim(), items }); save(); enqueue({ action: 'orders', orders: DB.orders }); renderData(); toast('เพิ่ม PO ' + po + ' แล้ว');
   };
   const drawOrders = () => {
     const q = ($('#oq').value || '').toLowerCase();
     $('#otb').innerHTML = DB.orders.map((o, i) => [o, i]).filter(([o]) => !q || JSON.stringify(o).toLowerCase().includes(q)).map(([o, i]) =>
       `<tr><td>${esc(o.customer)}</td><td>${esc(o.so)}</td><td>${esc(o.po)}</td><td class="wrap">${o.items.map(it => esc(it.product) + (it.pack ? ` <span class="sub">${esc(it.pack)}</span>` : '')).join('<br>')}</td>
        <td><button class="btn sm ghost" data-od="${i}" aria-label="ลบ PO ${esc(o.po)}">✕</button></td></tr>`).join('') || '<tr><td colspan="5" class="sub">ยังไม่มีรายการ — นำเข้าไฟล์ Excel หรือกด "+ เพิ่ม PO"</td></tr>';
-    $('#otb').querySelectorAll('[data-od]').forEach(b => b.onclick = () => { const o = DB.orders[+b.dataset.od]; if (confirm('ลบ PO ' + o.po + ' ?')) { DB.orders.splice(+b.dataset.od, 1); save(); drawOrders(); } });
+    $('#otb').querySelectorAll('[data-od]').forEach(b => b.onclick = () => { const o = DB.orders[+b.dataset.od]; if (confirm('ลบ PO ' + o.po + ' ?')) { DB.orders.splice(+b.dataset.od, 1); save(); enqueue({ action: 'orders', orders: DB.orders }); drawOrders(); } });
   };
   $('#oq').oninput = drawOrders; drawOrders();
   if (PENDING) showPending();
@@ -1004,11 +1017,12 @@ function showPending() {
     <div class="calc">${ORDER.map(k => `<div>${LINES[k].name}<b>${P[k].length}</b></div>`).join('')}<div>PO<b>${P.orders.length}</b></div></div>
     <div class="btnrow">${has ? `<button class="btn pri" id="impMerge">เพิ่มเฉพาะวันที่ยังไม่มี</button><button class="btn" id="impReplace">แทนที่ข้อมูลทั้งหมด</button>` : `<button class="btn pri" id="impReplace">นำเข้าข้อมูล</button>`}<button class="btn ghost" id="impCancel">ยกเลิก</button></div>`;
   $('#impReplace').onclick = () => {
-    if (has && !confirm('แทนที่ข้อมูลทั้งหมดในเครื่องนี้ด้วยข้อมูลจากไฟล์?')) return;
+    if ((has || syncOn()) && !confirm('แทนที่ข้อมูลทั้งหมดด้วยข้อมูลจากไฟล์?' + syncNote())) return;
     ORDER.forEach(k => DB[k] = withIds(P[k])); DB.orders = P.orders; done();
   };
   const m = $('#impMerge');
   if (m) m.onclick = () => {
+    if (syncOn() && !confirm('เพิ่มวันที่ยังไม่มีจากไฟล์ แล้วส่งข้อมูลทั้งหมดขึ้น Google Sheets?')) return;
     let n = 0;
     ORDER.forEach(k => { const key = r => r.date + '|' + (r.customer || '') + '|' + (r.po || ''); const ex = new Set(DB[k].map(key));
       P[k].forEach(r => { if (!ex.has(key(r))) { DB[k].push(Object.assign({ id: uid() }, r)); n++; } }); });
@@ -1018,7 +1032,7 @@ function showPending() {
   $('#impCancel').onclick = () => { PENDING = null; $('#impRes').innerHTML = ''; };
   function done(n) {
     DB.meta.importedFrom = P.file; DB.meta.importedAt = new Date().toISOString();
-    save(); PENDING = null;
+    save(); pushAll(); PENDING = null;
     const last = ORDER.map(k => DB[k].reduce((a, r) => r.date > a ? r.date : a, '')).sort().pop();
     toast(n == null ? 'นำเข้าข้อมูลแล้ว' : 'เพิ่ม ' + n + ' รายการ');
     if (last) setMonth(last.slice(0, 7)); else render();
@@ -1058,9 +1072,154 @@ function backup() { download('บันทึกผลิต_สำรอง_' +
 function restore(file) {
   if (!file) return;
   file.text().then(t => { const d = JSON.parse(t); if (!d.steam) throw new Error('ไม่ใช่ไฟล์สำรองของเว็บนี้');
-    if (!confirm('แทนที่ข้อมูลในเครื่องนี้ด้วยไฟล์สำรอง ' + file.name + ' ?')) return;
-    DB = Object.assign(blankDB(), d); save(); render(); toast('กู้คืนข้อมูลแล้ว'); }).catch(e => alert('กู้คืนไม่สำเร็จ: ' + e.message));
+    if (!confirm('แทนที่ข้อมูลในเครื่องนี้ด้วยไฟล์สำรอง ' + file.name + ' ?' + syncNote())) return;
+    DB = Object.assign(blankDB(), d); save(); pushAll(); render(); toast('กู้คืนข้อมูลแล้ว'); }).catch(e => alert('กู้คืนไม่สำเร็จ: ' + e.message));
 }
+
+
+/* ===================== Google Sheets ===================== */
+// ลิงก์ Web app (/exec) ที่ Deploy จาก Code.gs — ใส่ที่นี่แล้วทุกเครื่องใช้ได้ทันที (กรอกแค่รหัสทีม)
+const DEFAULT_SHEETS_URL = '';
+const SHEET_LINK = 'https://docs.google.com/spreadsheets/d/13wJJN5c90xYLt10zGNlWWzscQWLeVFwS5ilyioP5N0c/edit';
+const SYNC_KEY = 'plog2026.sync', Q_KEY = 'plog2026.queue';
+let SY = { url: DEFAULT_SHEETS_URL, code: '', lastPull: '' };
+try { Object.assign(SY, JSON.parse(localStorage.getItem(SYNC_KEY) || '{}')); } catch (e) {}
+if (!SY.url) SY.url = DEFAULT_SHEETS_URL;
+let QUEUE = []; try { QUEUE = JSON.parse(localStorage.getItem(Q_KEY) || '[]'); } catch (e) {}
+let TRIED = { url: '', code: '' };
+let SST = { s: 'off', msg: '' }, FLUSHING = false, PULLING = false, LASTSIG = '';
+const syncOn = () => !!(SY.url && SY.code);
+const syncNote = () => syncOn() ? '\n\nข้อมูลใน Google Sheets จะถูกแทนที่ด้วยเช่นกัน (ทุกเครื่องจะเห็นข้อมูลชุดใหม่)' : '';
+function sySave() { localStorage.setItem(SYNC_KEY, JSON.stringify({ url: SY.url, code: SY.code, lastPull: SY.lastPull })); localStorage.setItem(Q_KEY, JSON.stringify(QUEUE)); }
+const hhmm = iso => { if (!iso) return ''; const d = new Date(iso); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+function setSync(s, msg) { SST = { s, msg: msg || '' }; syncPill(); const b = document.getElementById('syncState'); if (b) b.innerHTML = syncStateHTML(); }
+function syncPill() {
+  const el = $('#syncPill'); if (!el) return;
+  let s = SST.s, txt;
+  if (!SY.url) { s = 'off'; txt = 'เก็บในเครื่องนี้'; }
+  else if (!SY.code) { s = 'error'; txt = 'ใส่รหัสทีม'; }
+  else if (s === 'sending') txt = 'กำลังส่ง…';
+  else if (s === 'offline') txt = 'ออฟไลน์' + (QUEUE.length ? ' · รอส่ง ' + QUEUE.length : '');
+  else if (s === 'error') txt = 'เชื่อมไม่ได้' + (QUEUE.length ? ' · รอส่ง ' + QUEUE.length : '');
+  else if (s === 'ok') txt = 'Google Sheets · ' + hhmm(SY.lastPull);
+  else txt = 'Google Sheets';
+  el.dataset.s = s; el.textContent = txt; el.title = SST.msg || txt;
+}
+async function api(params, body) {
+  let res;
+  try {
+    res = body
+      ? await fetch(SY.url, { method: 'POST', body: JSON.stringify(Object.assign({ code: SY.code }, body)) })
+      : await fetch(SY.url + (SY.url.includes('?') ? '&' : '?') + new URLSearchParams(Object.assign({ code: SY.code, t: Date.now() }, params)), { cache: 'no-store' });
+  } catch (e) {
+    const err = new Error(navigator.onLine === false ? 'ไม่มีอินเทอร์เน็ต — ข้อมูลเก็บไว้ในเครื่องก่อน จะส่งให้อัตโนมัติเมื่อออนไลน์'
+      : 'ติดต่อ Google Sheets ไม่ได้ — ตรวจว่า Deploy เป็น Web app, ผู้ที่มีสิทธิ์เข้าถึง = ทุกคน (Anyone) และใช้ลิงก์ที่ลงท้ายด้วย /exec');
+    err.net = true; throw err;
+  }
+  const txt = await res.text(); let j;
+  try { j = JSON.parse(txt); } catch (e) { throw new Error('ลิงก์นี้ไม่ได้ตอบเป็นข้อมูลของเว็บ — ตรวจว่าเป็นลิงก์ /exec ของ Code.gs และ Deploy แบบ Anyone'); }
+  if (!j.ok) { const err = new Error(j.error || 'เกิดข้อผิดพลาด'); err.auth = j.auth === false; throw err; }
+  return j;
+}
+function enqueue(op) {
+  if (!syncOn()) return;
+  if (op.action === 'replaceAll') QUEUE = [];
+  else if (op.action === 'orders') QUEUE = QUEUE.filter(q => q.action !== 'orders');
+  else { const id = op.record ? op.record.id : op.id; QUEUE = QUEUE.filter(q => !(q.line === op.line && (q.record ? q.record.id : q.id) === id && q.action !== 'replaceAll')); }
+  QUEUE.push(op); sySave(); syncPill(); flush();
+}
+function pushAll() { if (syncOn()) enqueue({ action: 'replaceAll', data: { steam: DB.steam, press: DB.press, cut: DB.cut, inkjet: DB.inkjet, pack: DB.pack, orders: DB.orders } }); }
+async function flush() {
+  if (!syncOn() || FLUSHING || !QUEUE.length) return;
+  FLUSHING = true; setSync('sending');
+  try {
+    while (QUEUE.length) { await api(null, QUEUE[0]); QUEUE.shift(); sySave(); }
+    SY.lastPull = SY.lastPull || new Date().toISOString(); setSync('ok');
+  } catch (e) { setSync(e.net ? 'offline' : 'error', e.message); }
+  FLUSHING = false;
+}
+async function pull(force) {
+  if (!syncOn() || PULLING) return false;
+  if (QUEUE.length) { await flush(); if (QUEUE.length) return false; }
+  PULLING = true;
+  try {
+    const j = await api({ action: 'all' });
+    const sig = JSON.stringify(j.data);
+    if (QUEUE.length) return false; // มีงานใหม่ระหว่างดึง รอรอบหน้า
+    ORDER.forEach(k => DB[k] = j.data[k] || []); DB.orders = j.data.orders || [];
+    DB.meta.pulledAt = new Date().toISOString(); save();
+    SY.lastPull = new Date().toISOString(); sySave(); setSync('ok');
+    if (force || sig !== LASTSIG) { LASTSIG = sig; if (!$('#dlg').open) render(); }
+    return true;
+  } catch (e) { setSync(e.net ? 'offline' : 'error', e.message); return false; }
+  finally { PULLING = false; }
+}
+function syncStateHTML() {
+  const err = SST.msg ? `<p class="note" style="color:var(--bad);margin:6px 0 0">${esc(SST.msg)}</p>` : '';
+  if (!SY.url) return '<span class="pill">ยังไม่เชื่อม</span> <span class="note">ข้อมูลเก็บเฉพาะในเครื่องนี้</span>' + err;
+  if (!SY.code) return '<span class="pill bad">ยังไม่ได้ใส่รหัสทีม</span>' + err;
+  const m = { ok: ['ok', 'เชื่อมแล้ว'], sending: ['warn', 'กำลังส่งข้อมูล'], offline: ['warn', 'ออฟไลน์'], error: ['bad', 'เชื่อมไม่ได้'], off: ['', 'กำลังเชื่อม…'] }[SST.s] || ['', ''];
+  return `<span class="pill ${m[0]}">${m[1]}</span> ${SY.lastPull ? `<span class="note">ซิงก์ล่าสุด ${dmy(SY.lastPull.slice(0, 10))} ${hhmm(SY.lastPull)}</span>` : ''}
+    ${QUEUE.length ? ` <span class="note">· รอส่ง ${QUEUE.length} รายการ</span>` : ''}${SST.msg ? `<p class="note" style="color:var(--bad);margin:6px 0 0">${esc(SST.msg)}</p>` : ''}`;
+}
+function syncCard() {
+  return `<div class="card syncbox"><h3>เชื่อม Google Sheets</h3>
+    <p class="note">ทุกเครื่องที่เชื่อมจะอ่านและบันทึกลงชีต <a href="${SHEET_LINK}" target="_blank" rel="noopener">บันทึกข้อมูลผลิต 2026</a> ชุดเดียวกัน ถ้าเน็ตหลุดจะเก็บไว้ในเครื่องก่อนแล้วส่งให้เองเมื่อออนไลน์</p>
+    <div id="syncState" style="margin:8px 0 12px">${syncStateHTML()}</div>
+    <div class="fg">
+      <div class="f"><label for="sUrl">ลิงก์ Web app (ลงท้ายด้วย /exec)</label><input id="sUrl" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(SY.url || TRIED.url)}"></div>
+      <div class="f"><label for="sCode">รหัสทีม</label><input id="sCode" type="password" inputmode="numeric" autocomplete="off" value="${esc(SY.code || TRIED.code)}"></div>
+    </div>
+    <div class="btnrow" style="margin-top:10px">
+      <button class="btn pri" id="sConnect">${syncOn() ? 'บันทึกและทดสอบใหม่' : 'เชื่อมต่อ'}</button>
+      ${syncOn() ? '<button class="btn" id="sPull">ดึงข้อมูลล่าสุด</button><button class="btn" id="sPush">ส่งข้อมูลในเครื่องนี้ขึ้นชีต</button><button class="btn ghost" id="sOff">ยกเลิกการเชื่อม</button>' : ''}
+    </div></div>`;
+}
+function bindSyncCard() {
+  $('#sConnect').onclick = connectSync;
+  const p = $('#sPull'); if (p) p.onclick = async () => { setSync('sending'); if (await pull(true)) toast('ดึงข้อมูลล่าสุดจาก Google Sheets แล้ว'); };
+  const u = $('#sPush'); if (u) u.onclick = () => { if (confirm('ส่งข้อมูลทั้งหมดในเครื่องนี้ขึ้นชีต แทนที่ข้อมูลในชีต?' + '\nทุกเครื่องจะเห็นข้อมูลชุดนี้')) { pushAll(); toast('กำลังส่งข้อมูลขึ้นชีต'); } };
+  const o = $('#sOff'); if (o) o.onclick = () => { if (!confirm('ยกเลิกการเชื่อมในเครื่องนี้? ข้อมูลที่ยังไม่ได้ส่ง (' + QUEUE.length + ' รายการ) จะไม่ถูกส่ง')) return; SY.code = ''; if (!DEFAULT_SHEETS_URL) SY.url = ''; QUEUE = []; sySave(); setSync('off'); renderData(); };
+}
+async function connectSync() {
+  const url = ($('#sUrl').value || '').trim(), code = ($('#sCode').value || '').trim();
+  if (!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(url)) { toast('ใส่ลิงก์ Web app ของ Apps Script ที่ลงท้ายด้วย /exec'); $('#sUrl').focus(); return; }
+  if (!code) { toast('ใส่รหัสทีม'); $('#sCode').focus(); return; }
+  const old = { url: SY.url, code: SY.code }; TRIED = { url, code };
+  SY.url = url; SY.code = code; setSync('sending');
+  try {
+    const j = await api({ action: 'ping' });
+    const sheetN = ORDER.reduce((a, k) => a + (j.counts[k] || 0), 0), localN = ORDER.reduce((a, k) => a + DB[k].length, 0);
+    sySave();
+    if (!sheetN && localN) {
+      if (confirm('ชีตยังว่าง — ส่งข้อมูลในเครื่องนี้ (' + localN + ' รายการ) ขึ้นชีตเลยไหม?')) { pushAll(); await flush(); }
+    } else if (localN && QUEUE.length === 0 && !old.code) {
+      toast('เชื่อมแล้ว — ใช้ข้อมูลจาก Google Sheets (' + sheetN + ' รายการ)');
+    }
+    await pull(true);
+    renderData();
+  } catch (e) {
+    SY.url = old.url; SY.code = old.code; if (e.auth) TRIED.code = '';
+    sySave(); setSync('error', e.message); renderData();
+    if (e.auth) toast('รหัสทีมไม่ถูกต้อง');
+  }
+}
+function gateHTML() {
+  if (!SY.url || SY.code) return '';
+  return `<div class="gate"><b>ใส่รหัสทีมเพื่อดูและบันทึกข้อมูลร่วมกันผ่าน Google Sheets</b>
+    <input id="gCode" type="password" inputmode="numeric" placeholder="รหัสทีม" aria-label="รหัสทีม"><button class="btn pri" id="gGo">เข้าใช้งาน</button></div>`;
+}
+document.addEventListener('click', async e => {
+  if (e.target && e.target.id === 'gGo') {
+    const c = ($('#gCode').value || '').trim(); if (!c) return;
+    SY.code = c; setSync('sending');
+    try { await api({ action: 'ping' }); sySave(); await pull(true); toast('เชื่อม Google Sheets แล้ว'); }
+    catch (er) { SY.code = ''; setSync('error', er.message); toast(er.auth ? 'รหัสทีมไม่ถูกต้อง' : er.message); }
+  }
+});
+window.addEventListener('online', () => { flush().then(() => pull()); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pull(); });
+setInterval(() => { if (document.visibilityState === 'visible' && !$('#dlg').open) { if (QUEUE.length) flush(); else pull(); } }, 60000);
 
 /* ===================== ข้อมูลตั้งต้นจาก Excel ===================== */
 function loadSeed() {
@@ -1072,13 +1231,14 @@ function loadSeed() {
   return true;
 }
 let SEEDED = false;
-if (!ORDER.some(k => DB[k].length) && !localStorage.getItem('plog2026.seeded')) { SEEDED = loadSeed(); localStorage.setItem('plog2026.seeded', '1'); }
+if (!syncOn() && !ORDER.some(k => DB[k].length) && !localStorage.getItem('plog2026.seeded')) { SEEDED = loadSeed(); localStorage.setItem('plog2026.seeded', '1'); }
 
 /* ===================== เริ่ม ===================== */
 $('#ver').textContent = VERSION;
 $('#month').value = MONTH;
 go();
 if (SEEDED) toast('โหลดข้อมูลจากไฟล์ Excel 2026 แล้ว');
+if (syncOn()) { setSync('sending'); flush().then(() => pull()); }
 </script>
 </body>
 </html>
