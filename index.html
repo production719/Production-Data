@@ -529,8 +529,9 @@ legend{font-weight:600;font-size:14px;color:var(--muted);margin-bottom:6px;paddi
 
 <script>
 'use strict';
-const VERSION = 'v2.3';
+const VERSION = 'v2.4';
 const CHANGELOG = [
+  ['v2.4', '2 ธ.ค. 2026', 'แพ็ค: Lot ผลิตแยกตาม Lot Inkjet (ดึงจากไลน์ Inkjet) รองรับวันที่แพ็คหลาย Lot, Yield แยกต่อ Lot'],
   ['v2.3', '2 ธ.ค. 2026', 'คำนวณ Yield ของ Lot ให้อัตโนมัติ (เส้นที่ได้หลังตัด ÷ ข้าวที่นึ่ง × 100) และหา Lot ผลิตจากรหัส Inkjet ให้เอง'],
   ['v2.2', '2 ธ.ค. 2026', 'ใส่ลิงก์ Google Sheets ไว้ในเว็บ — ทุกเครื่องเปิดแล้วเชื่อมชีตอัตโนมัติ ไม่ต้องตั้งค่า'],
   ['v2.1', '2 ธ.ค. 2026', 'เอารหัสทีมออก: ใส่แค่ลิงก์ Web app ก็เชื่อม Google Sheets ได้'],
@@ -604,18 +605,19 @@ const LINES = {
     groups: [
       ['งาน', [['date','วันที่','date'],['customer','ลูกค้า','text','customer'],['po','PO','text','po'],['noodleType','ชนิดเส้น','text','type'],['size','ขนาดเส้น มม./ยาว','text','size']]],
     ],
-    items: { label: 'แพ็คตาม Lot Inkjet', max: 8, fields: [['inkjetLot','Lot Inkjet','text','bag'],['ordered','ซองสั่งแพ็ค','num'],['packed','ซองที่แพ็คได้','num']] },
-    after: ['ของเสียและ Yield', [['scrapKg','เศษเส้น','text','','','กก.'],['badBags','ถุงเสีย','text','','','ซอง'],['prodLot','Lot ผลิต','date'],['yield','Yield ของ Lot','num','','','%']]],
+    items: { label: 'แพ็คตาม Lot Inkjet (Lot ผลิตดึงจากไลน์ Inkjet ให้เอง)', max: 8, fields: [['inkjetLot','Lot Inkjet','text','bag'],['prodLot','Lot ผลิต','date'],['ordered','ซองสั่งแพ็ค','num'],['packed','ซองที่แพ็คได้','num']] },
+    after: ['ของเสียและ Yield', [['scrapKg','เศษเส้น','text','','','กก.'],['badBags','ถุงเสีย','text','','','ซอง'],['yield','Yield กรอกเอง (ถ้ามี)','num','','','%']]],
     calc: r => { const it = r.items || [], o = sumBy(it, 'ordered'), p = sumBy(it, 'packed');
-      const lot = r.prodLot || guessProdLot(r), ly = lot ? lotYield(lot) : null, man = yieldNum(r.yield);
-      const yTxt = !lot ? 'ใส่ Lot ผลิต' : !ly ? 'ไม่มีบันทึกนึ่ง ' + dmy(lot) : ly.y == null ? 'ยังไม่มีบันทึกตัด Lot ' + dmy(lot) : fmt(ly.y, 2) + '%';
-      return [['ซองสั่งแพ็ค', fmt(o)], ['ซองที่แพ็คได้', fmt(p)], ['ต่าง', (p - o >= 0 ? '+' : '') + fmt(p - o)], ['% ทำได้', pct(p, o)],
-        ['Lot ผลิต' + (lot && !r.prodLot ? ' (จาก Inkjet)' : ''), lot ? dmy(lot) : '–'],
-        ['Yield ' + (man != null && man > 0 ? '(กรอกเอง)' : '(คำนวณ)'), man != null && man > 0 ? fmt(man, 2) + '%' : yTxt],
-        ['เส้นที่ได้ ÷ ข้าว', ly && ly.y != null ? fmt(ly.out, 0) + ' ÷ ' + fmt(ly.rice, 0) + ' กก.' : '–']]; },
+      const man = yieldNum(r.yield), lots = packLots(r);
+      const out = [['ซองสั่งแพ็ค', fmt(o)], ['ซองที่แพ็คได้', fmt(p)], ['ต่าง', (p - o >= 0 ? '+' : '') + fmt(p - o)], ['% ทำได้', pct(p, o)]];
+      if (man != null && man > 0) out.push(['Yield (กรอกเอง)', fmt(man, 2) + '%']);
+      if (!lots.length) out.push(['Yield', 'ยังไม่รู้ Lot ผลิต — เลือก Lot Inkjet']);
+      lots.forEach(lot => { const ly = lotYield(lot);
+        out.push(['Yield Lot ' + dmy(lot).slice(0, 5), !ly ? 'ไม่มีบันทึกนึ่ง' : ly.y == null ? 'ยังไม่มีบันทึกตัด' : fmt(ly.y, 2) + '% (' + fmt(ly.out, 0) + '÷' + fmt(ly.rice, 0) + ')']); });
+      return out; },
     cols: [['date','วันที่','d'],['customer','ลูกค้า'],['po','PO'],['noodleType','ชนิดเส้น'],['size','ขนาด'],[r => sumBy(r.items,'ordered'),'สั่งแพ็ค','n'],
            [r => sumBy(r.items,'packed'),'แพ็คได้','n'],[r => { const o = sumBy(r.items,'ordered'); return o ? sumBy(r.items,'packed') - o : ''; },'ต่าง','diff'],
-           ['scrapKg','เศษเส้น กก.','n'],['badBags','ถุงเสีย','n'],[r => r.prodLot || guessProdLot(r),'Lot ผลิต','d'],[r => { const y = packYield(r); return y ? y.v : (r.yield || ''); },'Yield %','y'],['note','หมายเหตุ','w']],
+           ['scrapKg','เศษเส้น กก.','n'],['badBags','ถุงเสีย','n'],[r => packLots(r).map(dmy).join(', '),'Lot ผลิต','w'],[r => { const y = packYield(r); return y ? y : (r.yield || ''); },'Yield %','y'],['note','หมายเหตุ','w']],
     sum: ['scrapKg','badBags'] },
 };
 const ORDER = ['steam','press','cut','inkjet','pack'];
@@ -664,18 +666,44 @@ function lotYield(lot) {
   const cu = DB.cut.filter(c => c.lot === lot), out = sumBy(cu, 'outputKg');
   return { rice: N(s.riceKg), out, y: cu.length && out ? out / N(s.riceKg) * 100 : null };
 }
-/* หา Lot ผลิตจากรหัส Inkjet ที่แพ็ค (Inkjet ล่าสุดก่อนวันแพ็ค) */
-function guessProdLot(r) {
-  const bags = (r.items || []).map(i => String(i.inkjetLot || '').trim()).filter(Boolean); if (!bags.length) return '';
-  const list = DB.inkjet.filter(x => !r.date || (x.date || '') <= r.date).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  for (const x of list) for (const it of (x.items || [])) if (bags.includes(String(it.bagCode || '').trim()) && isISO(it.lot)) return it.lot;
-  return '';
+/* วันผลิตที่พิมพ์ในรหัส Inkjet เช่น "PROD:05/01/2026", "MFG: 16/FEB/2026", "P:21/01/2026" */
+const MON3 = { JAN:1, FEB:2, MAR:3, APR:4, MAY:5, JUN:6, JUL:7, AUG:8, SEP:9, OCT:10, NOV:11, DEC:12 };
+function bagDate(bag) {
+  const m = String(bag || '').toUpperCase().match(/(?:PROD|MFG|MFD|P|ผลิต)\s*[:.]?\s*(\d{1,2})[\/\s.-]*([A-Z]{3}|\d{1,2})[\/\s.-]*(\d{4})/);
+  if (!m) return '';
+  const mo = MON3[m[2]] || +m[2]; if (!mo || mo > 12) return '';
+  return m[3] + '-' + String(mo).padStart(2, '0') + '-' + String(+m[1]).padStart(2, '0');
+}
+const daysBetween = (a, b) => (new Date(b) - new Date(a)) / 864e5;
+/* Lot ผลิตของแต่ละ Lot Inkjet ที่แพ็ค: หาจากไลน์ Inkjet (รหัสซองตรงกัน, ลูกค้า/PO เดียวกันก่อน, Inkjet ล่าสุดที่ไม่เกินวันแพ็ค)
+   ข้าม Lot ที่เป็นไปไม่ได้ (หลังวันแพ็ค หรือเก่ากว่า 180 วัน) ถ้ามีหลายรายการใช้วันที่พิมพ์ในรหัสช่วยตัดสิน */
+function inkjetLotOf(r, bag) {
+  bag = String(bag || '').trim(); if (!bag) return '';
+  const printed = bagDate(bag);
+  let best = null, bs = -1;
+  DB.inkjet.forEach(x => {
+    if (r.date && (x.date || '') > r.date) return;
+    (x.items || []).forEach(it => {
+      if (String(it.bagCode || '').trim() !== bag || !isISO(it.lot)) return;
+      if (r.date) { const d = daysBetween(it.lot, r.date); if (d < 0 || d > 180) return; }
+      const sc = (printed && it.lot === printed ? 8 : 0) + (String(x.po || '') === String(r.po || '') && r.po ? 4 : 0) + (x.customer === r.customer ? 2 : 0);
+      if (sc > bs || (sc === bs && (x.date || '') > (best.date || ''))) { best = { date: x.date, lot: it.lot }; bs = sc; }
+    });
+  });
+  return best ? best.lot : '';
+}
+const itemLot = (r, it) => isISO(it.prodLot) ? it.prodLot : inkjetLotOf(r, it.inkjetLot);
+function packLots(r) {
+  const lots = uniq((r.items || []).map(it => itemLot(r, it)).filter(Boolean));
+  if (!lots.length && isISO(r.prodLot)) lots.push(r.prodLot); // ข้อมูลเก่าจาก Excel
+  return lots.sort();
 }
 const yieldNum = v => typeof v === 'number' ? v : /^\s*\d+(\.\d+)?\s*%?\s*$/.test(String(v || '')) ? parseFloat(v) : null;
 function packYield(r) {
   const m = yieldNum(r.yield); if (m != null && m > 0) return { v: m, src: 'manual' };
-  const lot = r.prodLot || guessProdLot(r), ly = lot ? lotYield(lot) : null;
-  return ly && ly.y != null ? { v: ly.y, src: 'auto', lot } : null;
+  const lots = packLots(r).map(lot => ({ lot, ly: lotYield(lot) })).filter(x => x.ly && x.ly.y != null).map(x => ({ lot: x.lot, y: x.ly.y }));
+  if (!lots.length) return null;
+  return { v: lots.reduce((a, x) => a + x.y, 0) / lots.length, src: 'auto', lots };
 }
 const inMonth = (r, ym) => (r.date || '').slice(0, 7) === ym;
 
@@ -717,7 +745,13 @@ function cellHTML(v, kind) {
   if (kind === 'd') return esc(dmy(v));
   if (kind === 'n') return v === '' || v == null ? '' : (typeof v === 'number' ? fmt(v) : esc(v));
   if (kind === 'p') return v === '' ? '' : `<span class="pill ${v > 4 ? 'bad' : v > 2.5 ? 'warn' : 'ok'}">${fmt(v, 2)}%</span>`;
-  if (kind === 'y') return v === '' || v == null ? '' : typeof v !== 'number' ? `<span class="sub" style="white-space:normal">${esc(v)}</span>` : `<span class="pill ${v >= 90 ? 'ok' : v >= 85 ? 'warn' : 'bad'}">${fmt(v, 1)}%</span>`;
+  if (kind === 'y') {
+    if (v === '' || v == null) return '';
+    const pill = (n, lab) => `<span class="pill ${n >= 90 ? 'ok' : n >= 85 ? 'warn' : 'bad'}" title="${lab ? 'Lot ' + lab : ''}">${lab ? lab.slice(0, 5) + ' ' : ''}${fmt(n, 1)}%</span>`;
+    if (typeof v === 'number') return pill(v);
+    if (v && typeof v === 'object') return v.src === 'manual' || !v.lots || v.lots.length < 2 ? pill(v.v) : v.lots.map(l => pill(l.y, dmy(l.lot))).join(' ');
+    return `<span class="sub" style="white-space:normal">${esc(v)}</span>`;
+  }
   if (kind === 'diff') return v === '' ? '' : `<span class="pill ${v < 0 ? 'bad' : 'ok'}">${v > 0 ? '+' : ''}${fmt(v, 0)}</span>`;
   if (kind === 'c') return v ? `<span class="tag"><span style="display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;border:1px solid #999;background:${COLORS[String(v).trim()] || '#ccc'}"></span>${esc(v)}</span>` : '';
   return esc(v);
@@ -819,8 +853,19 @@ function drawForm(rec) {
   const po = $('#f_po'), cu = $('#f_customer');
   if (po && cu) po.addEventListener('change', () => { const o = DB.orders.find(o => o.po === po.value); if (o && !cu.value) cu.value = o.customer; });
   if (FORM.k === 'pack') {
-    const y = $('#f_yield'); if (y) y.placeholder = 'ว่างไว้ = คำนวณให้';
-    const pl = $('#f_prodLot'); if (pl && !pl.value) { const g = guessProdLot(readForm()); if (g) pl.value = g; }
+    const y = $('#f_yield'); if (y) y.placeholder = 'ว่างไว้ = คำนวณจาก Lot';
+    const fillLots = force => {
+      const cur = readForm();
+      document.querySelectorAll('#dlgBody .items tbody tr').forEach(tr => {
+        const bag = tr.querySelector('[data-k="inkjetLot"]'), pl = tr.querySelector('[data-k="prodLot"]');
+        if (!bag || !pl || (pl.value && !force)) return;
+        const g = inkjetLotOf(cur, bag.value); if (g) { pl.type = 'date'; pl.value = g; }
+      });
+    };
+    fillLots(false);
+    b.querySelectorAll('.items [data-k="inkjetLot"]').forEach(i => i.addEventListener('change', () => {
+      const pl = i.closest('tr').querySelector('[data-k="prodLot"]'); const g = inkjetLotOf(readForm(), i.value);
+      if (pl && g) { pl.type = 'date'; pl.value = g; } updCalc(); }));
   }
   updCalc();
 }
@@ -867,7 +912,9 @@ function lists() {
   fill('size', ['0.6 มม.','1 มม.','1.5 มม.','3 มม.','4 มม.','15 มม.','19 cm.','20.5 cm.','21.5 cm.'].concat(all.map(r => r.size)));
   fill('color', Object.keys(COLORS).concat(all.map(r => r.cartColor)));
   fill('product', DB.orders.flatMap(o => o.items.map(i => i.product)).concat(DB.inkjet.map(r => r.product)));
-  fill('bag', DB.inkjet.slice(-60).flatMap(r => (r.items || []).map(i => i.bagCode)));
+  const seen = new Set();
+  $('#dl-bag').innerHTML = DB.inkjet.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 80).flatMap(r => (r.items || []).map(i => [i.bagCode, i.lot, r])).filter(([b, l]) => b && !seen.has(b + l) && seen.add(b + l))
+    .map(([b, l, r]) => `<option value="${esc(b)}" label="Lot ${esc(dmy(l))} · ${esc(r.customer || '')} ${esc(r.po || '')}">`).join('');
   fill('carton', DB.inkjet.slice(-60).flatMap(r => (r.items || []).map(i => i.cartonCode)));
   fill('ricelot', DB.steam.slice(-60).map(r => r.riceLot));
 }
@@ -902,12 +949,12 @@ function renderDash() {
   const alerts = [];
   m.st.forEach(r => { const p = pctNum(N(r.steamWaste) + N(r.dryWaste), N(r.riceKg)); if (p !== '' && p > 3) alerts.push(['bad', dmy(r.date), `ของเสียนึ่ง+อบ ${fmt(p, 2)}% (${r.customer || '-'})`]); });
   m.pk.forEach(r => { const o = sumBy(r.items, 'ordered'), p = sumBy(r.items, 'packed'); if (o && p < o) alerts.push(['warn', dmy(r.date), `แพ็คได้ขาด ${fmt(o - p, 0)} ซอง (${r.customer || '-'} PO ${r.po || '-'})`]); });
-  m.pk.forEach(r => { const y = packYield(r); if (y && y.v > 0 && y.v < 85) alerts.push(['warn', dmy(r.date), `Yield Lot ${dmy(r.prodLot || y.lot)} = ${fmt(y.v, 1)}%`]); });
+  m.pk.forEach(r => { const y = packYield(r); if (y && y.v > 0 && y.v < 85) alerts.push(['warn', dmy(r.date), `Yield ${packLots(r).map(dmy).join(', ')} = ${fmt(y.v, 1)}% (${r.customer || '-'})`]); });
   m.st.forEach(r => { if (!DB.cut.some(c => c.lot === r.date) && r.date < today()) alerts.push(['warn', dmy(r.date), `Lot ${dmy(r.date)} นึ่งแล้ว แต่ยังไม่มีบันทึกตัด`]); });
   alerts.sort((a, b) => b[1].split('/').reverse().join('').localeCompare(a[1].split('/').reverse().join('')));
 
   // Lot tracking
-  const lots = m.st.map(s => { const cu = DB.cut.filter(c => c.lot === s.date), pk = DB.pack.filter(p => p.prodLot === s.date);
+  const lots = m.st.map(s => { const cu = DB.cut.filter(c => c.lot === s.date), pk = DB.pack.filter(p => packLots(p).includes(s.date));
     const out = sumBy(cu, 'outputKg'), man = pk.map(p => yieldNum(p.yield)).filter(v => v > 0)[0], ly = lotYield(s.date); return { s, out, y: man || (ly && ly.y) || '' }; }).sort((a, b) => b.s.date.localeCompare(a.s.date));
   // ตามลูกค้า
   const custs = {};
@@ -1082,7 +1129,7 @@ function exportExcel(ym) {
     'Inkjet': pick('inkjet').flatMap(r => (r.items && r.items.length ? r.items : [{}]).map((it, i) => Object.assign(flat('inkjet', r), { 'ลำดับ': i + 1 },
       Object.fromEntries(LINES.inkjet.items.fields.map(f => [f[1], it[f[0]] ?? ''])), { 'หมายเหตุ': i ? '' : (r.note || '') }))),
     'แพ็ค': pick('pack').flatMap(r => (r.items && r.items.length ? r.items : [{}]).map((it, i) => Object.assign({ 'วันที่': r.date, 'ลูกค้า': r.customer, 'PO': r.po, 'ลำดับ': i + 1 },
-      Object.fromEntries(LINES.pack.items.fields.map(f => [f[1], it[f[0]] ?? ''])), i ? {} : { 'เศษเส้น': r.scrapKg, 'ถุงเสีย': r.badBags, 'ชนิดเส้น': r.noodleType, 'ขนาดเส้น': r.size, 'Lot ผลิต': r.prodLot || guessProdLot(r), 'Yield %': (packYield(r) || {}).v ?? r.yield, 'หมายเหตุ': r.note || '' }))),
+      Object.fromEntries(LINES.pack.items.fields.map(f => [f[1], f[0] === 'prodLot' ? itemLot(r, it) : (it[f[0]] ?? '')])), i ? {} : { 'เศษเส้น': r.scrapKg, 'ถุงเสีย': r.badBags, 'ชนิดเส้น': r.noodleType, 'ขนาดเส้น': r.size, 'Yield %': (packYield(r) || {}).v ?? r.yield, 'หมายเหตุ': r.note || '' }))),
   };
   if (!ym) {
     sheets['สรุปรายเดือน'] = TH_M.map((n, i) => { const k = MONTH.slice(0, 4) + '-' + String(i + 1).padStart(2, '0'), s = monthStats(k);
