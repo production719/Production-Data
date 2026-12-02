@@ -6,12 +6,12 @@
  *        ดำเนินการในฐานะ (Execute as): ฉัน (Me)
  *        ผู้ที่มีสิทธิ์เข้าถึง (Who has access): ทุกคน (Anyone)
  *      → ทำให้ใช้งานได้ → อนุญาตสิทธิ์ → คัดลอก "URL ของเว็บแอป" ที่ลงท้ายด้วย /exec
- *   3) เปิด URL นั้นต่อท้ายด้วย ?action=ping&code=รหัสทีม ต้องเห็น "ok":true
+ *   3) เปิด URL นั้นต่อท้ายด้วย ?action=ping ต้องเห็น "ok":true
  * แก้โค้ดภายหลัง: Deploy → Manage deployments → ✏️ → Version: New version → Deploy (URL เดิม)
  */
 
-// รหัสทีม — ต้องใส่ในเว็บครั้งแรกของแต่ละเครื่อง (เปลี่ยนได้ แล้ว Deploy New version)
-const TEAM_CODE = '669784';
+// รหัสทีม: เว้นว่าง = ไม่ต้องใช้รหัส (ใครมีลิงก์เว็บก็อ่าน/บันทึกได้) — ถ้าต้องการรหัสภายหลัง ใส่ตัวเลขแล้ว Deploy New version
+const TEAM_CODE = '';
 
 // ชีตที่เก็บข้อมูล (ใช้ได้ทั้งแบบผูกกับชีตและแบบแยก)
 const SHEET_ID = '13wJJN5c90xYLt10zGNlWWzscQWLeVFwS5ilyioP5N0c';
@@ -36,7 +36,7 @@ function doPost(e) {
 }
 function handle_(action, p, body) {
   try {
-    if (String(p.code || '') !== String(TEAM_CODE)) return out_({ ok: false, error: 'รหัสทีมไม่ถูกต้อง', auth: false });
+    if (TEAM_CODE && String(p.code || '') !== String(TEAM_CODE)) return out_({ ok: false, error: 'รหัสทีมไม่ถูกต้อง', auth: false });
     const ss = book_();
     if (action === 'ping') return out_({ ok: true, sheet: ss.getName(), url: ss.getUrl(), counts: counts_(ss), time: new Date().toISOString() });
     if (action === 'all') return out_({ ok: true, data: readAll_(ss), time: new Date().toISOString() });
