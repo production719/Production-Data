@@ -529,8 +529,9 @@ legend{font-weight:600;font-size:14px;color:var(--muted);margin-bottom:6px;paddi
 
 <script>
 'use strict';
-const VERSION = 'v2.1';
+const VERSION = 'v2.2';
 const CHANGELOG = [
+  ['v2.2', '2 ธ.ค. 2026', 'ใส่ลิงก์ Google Sheets ไว้ในเว็บ — ทุกเครื่องเปิดแล้วเชื่อมชีตอัตโนมัติ ไม่ต้องตั้งค่า'],
   ['v2.1', '2 ธ.ค. 2026', 'เอารหัสทีมออก: ใส่แค่ลิงก์ Web app ก็เชื่อม Google Sheets ได้'],
   ['v2.0', '2 ธ.ค. 2026', 'เชื่อม Google Sheets: ทุกเครื่องเห็นข้อมูลเดียวกัน บันทึกแล้วส่งขึ้นชีตทันที ออฟไลน์ได้ (ส่งเมื่อกลับมาออนไลน์) ใช้รหัสทีม'],
   ['v1.3', '2 ธ.ค. 2026', 'รองรับมือถือ แท็บเล็ต คอมพิวเตอร์: การ์ดรายการบนมือถือ ปุ่มบันทึกลอย ฟอร์มเต็มจอ แถบหัวติดด้านบน ปุ่มกดใหญ่ขึ้น'],
@@ -1080,12 +1081,12 @@ function restore(file) {
 
 /* ===================== Google Sheets ===================== */
 // ลิงก์ Web app (/exec) ที่ Deploy จาก Code.gs — ใส่ที่นี่แล้วทุกเครื่องใช้ได้ทันที (กรอกแค่รหัสทีม)
-const DEFAULT_SHEETS_URL = '';
+const DEFAULT_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbwj3E0V0-JFv39rWwtDmDzoBVO2zq5Y0ZvaTjqGyJAHERBIx5xc-bfKcS0zB2D_5-Cs7g/exec';
 const SHEET_LINK = 'https://docs.google.com/spreadsheets/d/13wJJN5c90xYLt10zGNlWWzscQWLeVFwS5ilyioP5N0c/edit';
 const SYNC_KEY = 'plog2026.sync', Q_KEY = 'plog2026.queue';
 let SY = { url: DEFAULT_SHEETS_URL, code: '', lastPull: '' };
 try { Object.assign(SY, JSON.parse(localStorage.getItem(SYNC_KEY) || '{}')); } catch (e) {}
-if (!SY.url) SY.url = DEFAULT_SHEETS_URL;
+if (!SY.url || (DEFAULT_SHEETS_URL && SY.url !== DEFAULT_SHEETS_URL && !SY.custom)) SY.url = DEFAULT_SHEETS_URL;
 let QUEUE = []; try { QUEUE = JSON.parse(localStorage.getItem(Q_KEY) || '[]'); } catch (e) {}
 let TRIED = { url: '', code: '' };
 let SST = { s: 'off', msg: '' }, FLUSHING = false, PULLING = false, LASTSIG = '';
@@ -1146,7 +1147,13 @@ async function pull(force) {
     const j = await api({ action: 'all' });
     const sig = JSON.stringify(j.data);
     if (QUEUE.length) return false; // มีงานใหม่ระหว่างดึง รอรอบหน้า
+    let mine = [];
+    if (!SY.lastPull) { // เชื่อมครั้งแรกในเครื่องนี้: เก็บสำรอง + ส่งรายการที่บันทึกเองในเครื่องขึ้นชีต
+      try { localStorage.setItem('plog2026.presync', JSON.stringify(DB)); } catch (e) {}
+      mine = ORDER.flatMap(k => DB[k].filter(r => r.createdAt && !(j.data[k] || []).some(x => x.id === r.id)).map(r => [k, r]));
+    }
     ORDER.forEach(k => DB[k] = j.data[k] || []); DB.orders = j.data.orders || [];
+    if (mine.length) { mine.forEach(([k, r]) => { DB[k].push(r); QUEUE.push({ action: 'upsert', line: k, record: r }); }); sySave(); setTimeout(flush, 50); toast('ส่งรายการที่บันทึกไว้ในเครื่องนี้ขึ้นชีต ' + mine.length + ' รายการ'); }
     DB.meta.pulledAt = new Date().toISOString(); save();
     SY.lastPull = new Date().toISOString(); sySave(); setSync('ok');
     if (force || sig !== LASTSIG) { LASTSIG = sig; if (!$('#dlg').open) render(); }
@@ -1168,13 +1175,14 @@ function syncCard() {
     <div class="f"><label for="sUrl">ลิงก์ Web app (ลงท้ายด้วย /exec)</label><input id="sUrl" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(SY.url || TRIED.url)}"></div>
     <div class="btnrow" style="margin-top:10px">
       <button class="btn pri" id="sConnect">${syncOn() ? 'บันทึกและทดสอบใหม่' : 'เชื่อมต่อ'}</button>
-      ${syncOn() ? '<button class="btn" id="sPull">ดึงข้อมูลล่าสุด</button><button class="btn" id="sPush">ส่งข้อมูลในเครื่องนี้ขึ้นชีต</button><button class="btn ghost" id="sOff">ยกเลิกการเชื่อม</button>' : ''}
+      ${syncOn() ? '<button class="btn" id="sPull">ดึงข้อมูลล่าสุด</button><button class="btn" id="sPush">ส่งข้อมูลในเครื่องนี้ขึ้นชีต</button><button class="btn ghost" id="sOff">ยกเลิกการเชื่อม</button>' + (localStorage.getItem('plog2026.presync') ? '<button class="btn ghost" id="sPre">ดาวน์โหลดข้อมูลเดิมของเครื่องนี้ (ก่อนเชื่อมชีต)</button>' : '') + '' : ''}
     </div></div>`;
 }
 function bindSyncCard() {
   $('#sConnect').onclick = connectSync;
   const p = $('#sPull'); if (p) p.onclick = async () => { setSync('sending'); if (await pull(true)) toast('ดึงข้อมูลล่าสุดจาก Google Sheets แล้ว'); };
   const u = $('#sPush'); if (u) u.onclick = () => { if (confirm('ส่งข้อมูลทั้งหมดในเครื่องนี้ขึ้นชีต แทนที่ข้อมูลในชีต?' + '\nทุกเครื่องจะเห็นข้อมูลชุดนี้')) { pushAll(); toast('กำลังส่งข้อมูลขึ้นชีต'); } };
+  const pre = $('#sPre'); if (pre) pre.onclick = () => download('ข้อมูลเครื่องนี้ก่อนเชื่อมชีต_' + today() + '.json', localStorage.getItem('plog2026.presync'), 'application/json');
   const o = $('#sOff'); if (o) o.onclick = () => { if (!confirm('ยกเลิกการเชื่อมในเครื่องนี้? ข้อมูลที่ยังไม่ได้ส่ง (' + QUEUE.length + ' รายการ) จะไม่ถูกส่ง')) return; SY.code = ''; SY.url = ''; QUEUE = []; sySave(); setSync('off'); renderData(); };
 }
 async function connectSync() {
