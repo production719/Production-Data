@@ -529,8 +529,9 @@ legend{font-weight:600;font-size:14px;color:var(--muted);margin-bottom:6px;paddi
 
 <script>
 'use strict';
-const VERSION = 'v2.4';
+const VERSION = 'v2.5';
 const CHANGELOG = [
+  ['v2.5', '2 ธ.ค. 2026', 'เปิดเว็บทุกครั้งเริ่มที่เดือนปัจจุบันเสมอ (ไม่จำเดือนที่ดูค้างไว้)'],
   ['v2.4', '2 ธ.ค. 2026', 'แพ็ค: Lot ผลิตแยกตาม Lot Inkjet (ดึงจากไลน์ Inkjet) รองรับวันที่แพ็คหลาย Lot, Yield แยกต่อ Lot'],
   ['v2.3', '2 ธ.ค. 2026', 'คำนวณ Yield ของ Lot ให้อัตโนมัติ (เส้นที่ได้หลังตัด ÷ ข้าวที่นึ่ง × 100) และหา Lot ผลิตจากรหัส Inkjet ให้เอง'],
   ['v2.2', '2 ธ.ค. 2026', 'ใส่ลิงก์ Google Sheets ไว้ในเว็บ — ทุกเครื่องเปิดแล้วเชื่อมชีตอัตโนมัติ ไม่ต้องตั้งค่า'],
@@ -709,11 +710,12 @@ const inMonth = (r, ym) => (r.date || '').slice(0, 7) === ym;
 
 /* ===================== สถานะหน้า ===================== */
 let CUR = 'dash';
-let MONTH = localStorage.getItem('plog2026.month') || today().slice(0, 7);
+let MONTH = today().slice(0, 7); // เปิดเว็บทุกครั้งเริ่มที่เดือนปัจจุบัน
+localStorage.removeItem('plog2026.month');
 const FILTER = {};
 const charts = {};
 
-function setMonth(ym) { MONTH = ym; localStorage.setItem('plog2026.month', ym); $('#month').value = ym; render(); }
+function setMonth(ym) { MONTH = ym; $('#month').value = ym; render(); }
 $('#month').addEventListener('change', e => e.target.value && setMonth(e.target.value));
 function shiftMonth(n) { const [y, m] = MONTH.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); setMonth(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')); }
 $('#mPrev').onclick = () => shiftMonth(-1); $('#mNext').onclick = () => shiftMonth(1);
@@ -1306,7 +1308,6 @@ function loadSeed() {
   ORDER.forEach(k => DB[k] = withIds(S[k])); DB.orders = (S.orders || []).map(o => Object.assign({ items: [] }, o));
   DB.meta.importedFrom = S.source; DB.meta.importedAt = new Date().toISOString(); save();
   const last = ORDER.map(k => DB[k].reduce((a, r) => r.date > a ? r.date : a, '')).sort().pop();
-  if (last) { MONTH = last.slice(0, 7); localStorage.setItem('plog2026.month', MONTH); }
   return true;
 }
 let SEEDED = false;
