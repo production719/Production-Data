@@ -400,6 +400,8 @@ legend{font-weight:600;font-size:14px;color:var(--muted);margin-bottom:6px;paddi
 .items td{padding:4px}
 .items input{border:1px solid var(--line);border-radius:5px;padding:6px 8px;width:100%;min-width:90px}
 .items input[data-k="product"]{min-width:260px} .items input[data-k="packSize"],.items input[data-k="riceType"]{min-width:110px}
+.autofill{background:#FFF6D6!important;border-color:#E6C35C!important}
+#soUpMsg{display:block;margin-top:6px}
 .items td.idx{color:var(--muted);text-align:center;width:28px;padding-top:10px}
 
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);opacity:0;background:var(--ink);color:#fff;padding:10px 18px;border-radius:var(--r-sm);transition:.25s;z-index:50;pointer-events:none}
@@ -484,7 +486,9 @@ legend{font-weight:600;font-size:14px;color:var(--muted);margin-bottom:6px;paddi
   .items tr{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--soft);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px;margin-bottom:10px;position:relative}
   .items td{display:flex;flex-direction:column;padding:0;border:0;white-space:normal}
   .items td[data-label]::before{content:attr(data-label);font-size:12px;color:var(--muted);margin-bottom:2px}
-  .items td.idx{position:absolute;top:6px;left:10px;width:auto;padding:0;font-weight:600}
+  .autofill{background:#FFF6D6!important;border-color:#E6C35C!important}
+#soUpMsg{display:block;margin-top:6px}
+.items td.idx{position:absolute;top:6px;left:10px;width:auto;padding:0;font-weight:600}
   .items td:last-child{position:absolute;top:2px;right:4px}
   .items tr{padding-top:28px}
   .items input{min-width:0}
@@ -553,8 +557,9 @@ legend{font-weight:600;font-size:14px;color:var(--muted);margin-bottom:6px;paddi
 
 <script>
 'use strict';
-const VERSION = 'v3.1';
+const VERSION = 'v3.2';
 const CHANGELOG = [
+  ['v3.2', '10 ธ.ค. 2026', 'แนบใบ SO เป็น PDF/รูป แล้วอ่านรายละเอียดมากรอกฟอร์มให้อัตโนมัติ (OCR ของ Google)'],
   ['v3.1', '10 ธ.ค. 2026', 'หมี่ 130 กก. ข้าวต่อหม้อ (เดิม 180)'],
   ['v3.0', '10 ธ.ค. 2026', 'เพิ่มใบสั่งขาย (SO) + แนบไฟล์ (เก็บใน Google Drive) คำนวณข้าว/หม้อ (ก๋วยเตี๋ยว 250, หมี่ 180 กก./หม้อ) และซอง แล้วเทียบกับไลน์นึ่ง/แพ็คว่ายังขาดเท่าไหร่'],
   ['v2.6', '3 ธ.ค. 2026', 'แพ็ค: จับคู่ Lot ผลิตกับไลน์ Inkjet ทีละแถว (รหัสซองเดียวกันหลาย Lot), Yield ใช้ค่าคำนวณจาก Lot ก่อนค่าเดิมจาก Excel'],
@@ -858,6 +863,140 @@ function renderSO() {
   s.oninput = () => { SOF.q = s.value; const pos = s.selectionStart; renderSO(); const n = $('#p-so .search'); n.focus(); n.setSelectionRange(pos, pos); };
 }
 
+/* parseSOText(text) — อ่านข้อความจาก OCR/PDF ของใบสั่งขาย FM-SA-SO-01 → { fields, items, notes, totals, found } */
+function parseSOText(text) {
+  const norm = s => String(s || '').normalize('NFC').replace(/ํา/g, 'ำ').replace(/\*/g, '').replace(/[  ]+/g, ' ').trim();
+  const lines = String(text || '').split(/\r?\n|\t/).map(norm).filter(Boolean);
+  const LABELS = /^(ชื่อลูกค้า|แบรนด์|กำหนดส่ง|มาตรฐาน|ติดต่อ|ขนาดตู้|PO\.?|Note|ใบสั่งผลิต|ใบสั่งขาย|วันที่ได้รับ ?PO\.?|วันที่ ?Co[nm]+firm.*|No|รายการ|ขนาดบรรจุ|กล่องนอก.*|กล่องใน|ซอง|สติกเกอร์|เส้น ?\(kg\)|นึ่งข้าว.*|จำนวนหม้อ|ส่วนประกอบ.*|จำนวน\/บรรจุภัณฑ์|รวม|Date.*|FM-SA-.*|Foodle|Noodle)\s*:?$/i;
+  const num = s => { const m = String(s).replace(/,/g, '').match(/^-?\d+(?:\.\d+)?$/); return m ? +m[0] : null; };
+  const out = { fields: {}, items: [], notes: [], totals: null, found: [] };
+  const F = out.fields;
+  const isoDate = s => { const m = String(s).match(/(\d{1,2})\s*\/+\s*(\d{1,2})\s*\/+\s*(\d{4})/); if (!m) return ''; let y = +m[3]; if (y > 2500) y -= 543; return y + '-' + String(+m[2]).padStart(2, '0') + '-' + String(+m[1]).padStart(2, '0'); };
+  // ค่าที่อยู่บรรทัดเดียวกับหัวข้อ หรือบรรทัดถัดไปที่ไม่ใช่หัวข้อ
+  const after = (re, nextOk) => {
+    for (let i = 0; i < lines.length; i++) {
+      const m = lines[i].match(re); if (!m) continue;
+      const v = (m[1] || '').replace(/^[:.\s]+/, '').trim();
+      if (v) return v;
+      if (nextOk) { const n = lines[i + 1]; if (n && !LABELS.test(n) && !/ใบสั่ง|Sale Order|FM-SA|^Foodle|^Noodle/i.test(n) && nextOk(n)) return n; }
+    }
+    return '';
+  };
+  F.dueText = after(/^กำหนดส่ง\s*:?\s*(.*)$/);
+  F.contact = after(/^ติดต่อ\s*:?\s*(.*)$/);
+  F.container = after(/^ขนาดตู้\s*:?\s*(.*)$/);
+  F.standard = after(/^มาตรฐาน\s*:?\s*(.*)$/, n => /organic|conventional|usda|eu\b|jas|halal|gmp|ไม่มี|ทั่วไป/i.test(n));
+  F.customer = after(/^ชื่อลูกค้า\s*:?\s*(.*)$/, n => !/^\d/.test(n) && n.length <= 80);
+  F.brand = after(/^แบรนด์\s*:?\s*(.*)$/, n => !/^\d/.test(n) && n.length <= 60);
+  F.po = after(/^PO\.?\s*[:#]?\s*(.*)$/i, n => /\d/.test(n) && n.length <= 40 && !/\/\d{4}/.test(n));
+  F.note = after(/^Note\s*:?\s*(.*)$/i);
+  let so = after(/^ใบสั่งผลิต\s*:?\s*(.*)$/, n => /^[A-Z0-9][A-Z0-9-]{6,}$/i.test(n));
+  if (!so) { const c = lines.find(l => /^[A-Z][A-Z0-9]{5,12}-\d{2}$/i.test(l) && !/^FM/i.test(l)); if (c) so = c; }
+  F.soNo = so;
+  if (/กำหนดส่ง/.test(lines.join(' '))) { const d = isoDate(F.dueText); if (d) F.dueDate = d; }
+  // วันที่: ข้ามวันที่ของแบบฟอร์ม (Date : ...)
+  const dates = lines.filter(l => !/^Date\b/i.test(l) && !/กำหนดส่ง/.test(l)).map(l => isoDate(l)).filter(Boolean);
+  if (dates[0]) F.date = dates[0];
+  if (dates[1]) F.confirmDate = dates[1];
+  if (F.po && /^\d{1,2}\/\d/.test(F.po)) F.po = '';
+
+  // รายการสินค้า: หาบรรทัดขนาดบรรจุ เช่น "12 x 220 g"
+  const PACK = /^(\d+\s*[x×X*]\s*\d+(?:\.\d+)?\s*(?:g|gm|gr|kg|กรัม|กก)\.?|\d+(?:\.\d+)?\s*(?:g|kg|กรัม)\s*[x×X*]\s*\d+)\b/i;
+  let lastItemEnd = -1, totalIdx = lines.findIndex(l => /^รวม(?=\s|$)/.test(l));
+  for (let i = 0; i < lines.length; i++) {
+    const pm = lines[i].match(PACK); if (!pm) continue;
+    // ชื่อสินค้า: ข้อความก่อนขนาดบรรจุในบรรทัดเดียวกัน หรือบรรทัดก่อนหน้า
+    let product = lines[i].slice(0, pm.index).trim(), rest = lines[i].slice(pm.index + pm[0].length).trim();
+    if (!product) { for (let k = i - 1; k > lastItemEnd && k >= i - 3; k--) { if (num(lines[k]) === null && !LABELS.test(lines[k])) { product = lines[k]; break; } } }
+    product = product.replace(/^\d{1,2}[.)]?\s+/, '').trim();
+    // ตัวเลขถัดไปจนถึงรายการถัดไป/รวม/ข้อความยาว
+    const nums = []; let riceType = '';
+    const take = s => s.split(/\s+/).forEach(tok => { const v = num(tok); if (v !== null) nums.push(v); else if (tok === '-' || tok === '–') nums.push(null); else if (/ข้าว|ขาว|กล้อง|ดำ|แดง|\+/.test(tok) && tok.length <= 14) riceType = riceType || tok; });
+    if (rest) take(rest);
+    let j = i + 1;
+    for (; j < lines.length; j++) {
+      const l = lines[j];
+      if (PACK.test(l) || /^รวม(?=\s|$)/.test(l)) break;
+      if (/^\d{1,2}$/.test(l) && j + 1 < lines.length && !PACK.test(lines[j + 1]) && num(lines[j + 1]) === null) break; // เลขลำดับรายการถัดไป
+      if (/^\d{1,2}\s+\D/.test(l) && !/^\d+(\.\d+)?\s+(ข้าว|ขาว|กล้อง|ดำ|แดง)/.test(l)) break; // "2 Organic ..."
+      const tokens = l.split(/\s+/);
+      if (tokens.every(t => num(t) !== null || t === '-' || /ข้าว|ขาว|กล้อง|ดำ|แดง|\+/.test(t))) { take(l); continue; }
+      break;
+    }
+    lastItemEnd = j - 1;
+    const vals = nums.filter(v => v !== null);
+    const outer = nums[0] != null ? nums[0] : null;
+    out.items.push({ product, packSize: pm[0].replace(/\s+/g, ' ').replace(/\s*[x×X*]\s*/, ' x ').trim(), outerBox: outer, raw: vals, riceType });
+  }
+  // หมายเหตุ: ประโยคยาวหลังรายการสุดท้ายถึง "รวม"
+  const endN = totalIdx > 0 ? totalIdx : lines.length;
+  for (let i = Math.max(0, lastItemEnd + 1); i < endN; i++) {
+    const l = lines[i];
+    if (num(l) !== null || LABELS.test(l) || PACK.test(l)) continue;
+    if (/^[ก-๙A-Za-z].{9,}/.test(l) && /\s/.test(l) && !/^(ข้าว|ขาว)\S*$/.test(l)) out.notes.push(l);
+  }
+  if (totalIdx >= 0) {
+    const t = []; for (let i = totalIdx; i < lines.length && t.length < 10; i++) lines[i].replace(/^รวม/, '').split(/\s+/).forEach(tok => { const v = num(tok); if (v !== null) t.push(v); });
+    out.totals = t;
+  }
+  out.found = Object.keys(F).filter(k => F[k]);
+  return out;
+}
+
+const canRead = f => /pdf|image\//i.test(f.mime || '') || /\.(pdf|png|jpe?g|webp|heic|gif|bmp|tiff?)$/i.test(f.name || '');
+function riceTypeFrom(parsed, product) {
+  const parts = String(parsed || '').replace(/^ข้าว/, '').split('+').map(s => s.trim()).filter(Boolean);
+  if (parsed && /\+/.test(parsed) && parts.every(x => typesOf(x).length === 1)) return 'ข้าว' + parts.map(x => typesOf(x)[0]).join('+');
+  const ts = typesOf(product); if (ts.length) return 'ข้าว' + ts.join('+');
+  return /^ข้าว/.test(parsed || '') ? parsed : '';
+}
+/* เอาผลอ่านไฟล์มากรอกฟอร์ม SO: ช่องหัวกรอกเฉพาะที่ว่าง, รายการแทนที่ (ถามก่อนถ้ามีอยู่แล้ว) */
+function applySOParse(res, fileName) {
+  const cur = readForm(); cur.items = readItems().filter(it => Object.values(it).some(v => v !== ''));
+  const filled = [], warn = [];
+  Object.entries(res.fields).forEach(([k, v]) => { if (v && !cur[k] && k !== 'date' || (k === 'date' && v && (!FORM.rec.id && cur.date === today()))) { if (v) { cur[k] = v; filled.push(k); } } });
+  let itemsSet = false;
+  if (res.items.length) {
+    const has = cur.items.some(it => it.product || it.outerBox);
+    if (!has || confirm('แทนที่รายการสินค้าในฟอร์มด้วย ' + res.items.length + ' รายการจากไฟล์ ' + fileName + ' ?')) {
+      cur.items = res.items.map(it => ({ product: it.product, kind: kindOf(it.product), packSize: it.packSize, outerBox: it.outerBox == null ? '' : it.outerBox, riceType: riceTypeFrom(it.riceType, it.product), _raw: it.raw }));
+      itemsSet = true;
+    }
+  }
+  if (res.notes.length) { const add = res.notes.filter(n => !String(cur.note || '').includes(n)); if (add.length) { cur.note = [cur.note, ...add].filter(Boolean).join('\n'); filled.push('note'); } }
+  const raws = cur.items.map(it => it._raw); cur.items.forEach(it => delete it._raw);
+  drawForm(cur);
+  if (itemsSet) {
+    [...document.querySelectorAll('#dlgBody .items tbody tr')].forEach((tr, i) => {
+      soRowCalc(tr, 'product'); soRowCalc(tr, 'outerBox');
+      tr.querySelectorAll('input').forEach(inp => { if (inp.value) inp.classList.add('autofill'); });
+      const raw = raws[i] || [], sach = +(tr.querySelector('[data-k="sachets"]').value || 0);
+      if (raw.length > 1 && sach && !raw.includes(sach)) warn.push('แถว ' + (i + 1) + ': ซองในไฟล์ไม่ตรงกับที่คำนวณ (' + fmt(sach, 0) + ')');
+    });
+  }
+  filled.forEach(k => { const el = $('#f_' + k); if (el) el.classList.add('autofill'); });
+  if (res.totals && res.totals.length >= 2 && itemsSet) {
+    const tot = readItems().reduce((a, it) => a + N(it.sachets), 0);
+    if (!res.totals.includes(tot)) warn.push('ซองรวมในไฟล์ ' + res.totals.map(n => fmt(n, 0)).join('/') + ' ไม่ตรงกับที่คำนวณ ' + fmt(tot, 0));
+  }
+  updCalc();
+  const missing = ['soNo', 'customer', 'po'].filter(k => !$('#f_' + k).value).map(k => ({ soNo: 'เลข SO', customer: 'ชื่อลูกค้า', po: 'PO' })[k]);
+  const msg = `อ่านจาก ${fileName}: กรอก ${filled.length} ช่อง${itemsSet ? ' + ' + res.items.length + ' รายการสินค้า' : ''} — ช่องสีเหลืองคือที่อ่านได้ ตรวจทานก่อนบันทึก`
+    + (missing.length ? ` · ยังไม่ได้: ${missing.join(', ')}` : '') + (warn.length ? ' · ⚠ ' + warn.join(' · ') : '');
+  const m = $('#soUpMsg'); if (m) m.textContent = ' ' + msg;
+  toast(filled.length || itemsSet ? 'กรอกรายละเอียดจากไฟล์แล้ว — ตรวจทานก่อนบันทึก' : 'อ่านไฟล์ได้ แต่ไม่พบรายละเอียดของใบ SO');
+}
+async function readSoFile(f) {
+  const msg = t => { const m = $('#soUpMsg'); if (m) m.textContent = ' ' + t; };
+  msg('กำลังอ่านรายละเอียดจาก ' + f.name + ' … (ประมาณ 5–15 วินาที)');
+  try {
+    const j = await api(null, { action: 'extract', id: f.id });
+    applySOParse(parseSOText(j.text || ''), f.name);
+  } catch (e) {
+    msg(/ไม่รู้จักคำสั่ง/.test(e.message) ? 'อ่านไฟล์อัตโนมัติต้องใช้ Code.gs เวอร์ชันใหม่ — อัปเดต Code.gs แล้ว Deploy New version' : 'อ่านไฟล์ไม่สำเร็จ: ' + e.message);
+  }
+}
+
 /* ฟอร์ม SO: คำนวณต่อแถว + ไฟล์แนบ */
 function soRowCalc(tr, k) {
   const g = key => tr.querySelector(`[data-k="${key}"]`), v = key => (g(key) || {}).value || '', set = (key, val) => { if (g(key)) g(key).value = val === '' ? '' : String(val); };
@@ -875,13 +1014,15 @@ function soFilesHTML() {
   const files = FORM.rec.files || [];
   return `<legend>ไฟล์แนบ (ใบสั่งขาย, PO, เอกสารลูกค้า)</legend>
     ${files.length ? `<ul class="files">${files.map((f, i) => `<li>📎 <a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a><span class="sub">${!f.size ? '' : f.size < 1048576 ? fmt(f.size / 1024, 0) + ' KB' : fmt(f.size / 1048576, 1) + ' MB'}</span>
+      ${canRead(f) && f.id ? `<button type="button" class="btn sm" data-readfile="${i}">อ่านรายละเอียด</button>` : ''}
       <button type="button" class="btn sm ghost" data-rmfile="${i}" aria-label="เอาไฟล์ ${esc(f.name)} ออก">✕</button></li>`).join('')}</ul>` : '<p class="note">ยังไม่มีไฟล์แนบ</p>'}
     <label class="btn">+ แนบไฟล์<input type="file" id="soFileIn" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.xlsx,.xls,.docx,.doc,.csv" hidden></label>
-    <span class="note" id="soUpMsg"> PDF / รูป / Excel / Word ไม่เกิน 15 MB ต่อไฟล์ — เก็บใน Google Drive</span>`;
+    <span class="note" id="soUpMsg"> แนบใบ SO เป็น PDF หรือรูป แล้วเว็บจะอ่านรายละเอียดมากรอกให้ · ไม่เกิน 15 MB ต่อไฟล์ · เก็บใน Google Drive</span>`;
 }
 function drawSoFiles() {
   const fs = $('#soFiles'); if (!fs) return;
   fs.innerHTML = soFilesHTML();
+  fs.querySelectorAll('[data-readfile]').forEach(b => b.onclick = () => readSoFile(FORM.rec.files[+b.dataset.readfile]));
   fs.querySelectorAll('[data-rmfile]').forEach(b => b.onclick = () => { if (!confirm('เอาไฟล์นี้ออกจาก SO? (ไฟล์ยังอยู่ใน Google Drive)')) return; FORM.rec.files.splice(+b.dataset.rmfile, 1); drawSoFiles(); updCalc(); });
   $('#soFileIn').onchange = e => uploadSoFiles([...e.target.files]);
 }
@@ -898,6 +1039,7 @@ async function uploadSoFiles(files) {
       FORM.rec.files = (FORM.rec.files || []).concat([j.file]);
       // เก็บค่าที่พิมพ์ไว้ แล้ววาดส่วนไฟล์ใหม่
       drawSoFiles(); toast('แนบ ' + f.name + ' แล้ว — กดบันทึกเพื่อเก็บ');
+      if (canRead(j.file)) await readSoFile(j.file);
     } catch (e) {
       const old = /ไม่รู้จักคำสั่ง/.test(e.message);
       msg(old ? 'Code.gs ยังเป็นเวอร์ชันเก่า — อัปเดต Code.gs แล้ว Deploy New version ก่อน' : 'อัปโหลดไม่สำเร็จ: ' + e.message);

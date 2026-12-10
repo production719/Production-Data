@@ -41,6 +41,7 @@ function handle_(action, p, body) {
     if (action === 'ping') return out_({ ok: true, sheet: ss.getName(), url: ss.getUrl(), counts: counts_(ss), time: new Date().toISOString() });
     if (action === 'all') return out_({ ok: true, data: readAll_(ss), time: new Date().toISOString() });
     if (action === 'upload') return out_({ ok: true, file: upload_(ss, body || {}) });
+    if (action === 'extract') return out_({ ok: true, text: extract_((body || p).id) });
     const lock = LockService.getScriptLock();
     lock.waitLock(30000);
     try {
@@ -217,6 +218,24 @@ function upload_(ss, b) {
   const f = soFolder_(ss).createFile(blob);
   try { f.setSharing(DriveApp.Access.DOMAIN_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
   return { id: f.getId(), name: b.name || name, url: f.getUrl(), mime: b.mime || '', size: blob.getBytes().length, at: new Date().toISOString() };
+}
+/* อ่านข้อความจาก PDF/รูป ด้วย OCR ของ Google Drive (แปลงเป็น Google Docs ชั่วคราวแล้วลบทิ้ง) */
+function extract_(id) {
+  if (!id) throw new Error('ไม่มีรหัสไฟล์');
+  const token = ScriptApp.getOAuthToken(), H = { Authorization: 'Bearer ' + token };
+  const api = 'https://www.googleapis.com/drive/v3/files/';
+  const cp = UrlFetchApp.fetch(api + encodeURIComponent(id) + '/copy?ocrLanguage=th&fields=id&supportsAllDrives=true', {
+    method: 'post', contentType: 'application/json', headers: H, muteHttpExceptions: true,
+    payload: JSON.stringify({ name: 'ocr-tmp-' + id, mimeType: 'application/vnd.google-apps.document' }) });
+  if (cp.getResponseCode() >= 300) throw new Error('OCR ไม่สำเร็จ (' + cp.getResponseCode() + '): ' + cp.getContentText().slice(0, 200));
+  const docId = JSON.parse(cp.getContentText()).id;
+  try {
+    const ex = UrlFetchApp.fetch(api + docId + '/export?mimeType=text/plain', { headers: H, muteHttpExceptions: true });
+    if (ex.getResponseCode() >= 300) throw new Error('อ่านข้อความไม่สำเร็จ (' + ex.getResponseCode() + ')');
+    return ex.getContentText('UTF-8');
+  } finally {
+    try { DriveApp.getFileById(docId).setTrashed(true); } catch (e) {}
+  }
 }
 function soFolder_(ss) {
   const props = PropertiesService.getScriptProperties();
