@@ -557,8 +557,9 @@ legend{font-weight:600;font-size:14px;color:var(--muted);margin-bottom:6px;paddi
 
 <script>
 'use strict';
-const VERSION = 'v3.2';
+const VERSION = 'v3.2.1';
 const CHANGELOG = [
+  ['v3.2.1', '10 ธ.ค. 2026', 'แก้คิวติด "Cannot read properties of undefined (reading tab)" เมื่อ Code.gs ยังเป็นเวอร์ชันเก่า — พักรายการ SO ไว้ ส่งรายการอื่นต่อได้'],
   ['v3.2', '10 ธ.ค. 2026', 'แนบใบ SO เป็น PDF/รูป แล้วอ่านรายละเอียดมากรอกฟอร์มให้อัตโนมัติ (OCR ของ Google)'],
   ['v3.1', '10 ธ.ค. 2026', 'หมี่ 130 กก. ข้าวต่อหม้อ (เดิม 180)'],
   ['v3.0', '10 ธ.ค. 2026', 'เพิ่มใบสั่งขาย (SO) + แนบไฟล์ (เก็บใน Google Drive) คำนวณข้าว/หม้อ (ก๋วยเตี๋ยว 250, หมี่ 180 กก./หม้อ) และซอง แล้วเทียบกับไลน์นึ่ง/แพ็คว่ายังขาดเท่าไหร่'],
@@ -1586,8 +1587,12 @@ async function flush() {
     while (i < QUEUE.length) {
       const op = QUEUE[i];
       if (op.held) { i++; continue; }
+      if (op.line === 'so' && SERVER_OLD) { op.held = true; sySave(); i++; continue; } // Code.gs เก่ายังไม่มีแท็บ SO
       try { await api(null, op); QUEUE.splice(i, 1); sySave(); }
-      catch (e) { if (/ไม่รู้จักไลน์/.test(e.message)) { op.held = true; SERVER_OLD = true; sySave(); i++; } else throw e; }
+      catch (e) {
+        if (!e.net && (op.line === 'so' || /ไม่รู้จักไลน์/.test(e.message))) { op.held = true; SERVER_OLD = true; sySave(); i++; } // พักไว้ ส่งใหม่เมื่ออัปเดต Code.gs
+        else throw e;
+      }
     }
     SY.lastPull = SY.lastPull || new Date().toISOString();
     if (QUEUE.some(q => q.held)) setSync('error', 'SO ยังไม่ขึ้น Google Sheets เพราะ Code.gs ยังเป็นเวอร์ชันเก่า — อัปเดต Code.gs แล้ว Deploy New version'); else setSync('ok');
