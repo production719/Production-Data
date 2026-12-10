@@ -16,8 +16,8 @@ const TEAM_CODE = '';
 // ชีตที่เก็บข้อมูล (ใช้ได้ทั้งแบบผูกกับชีตและแบบแยก)
 const SHEET_ID = '13wJJN5c90xYLt10zGNlWWzscQWLeVFwS5ilyioP5N0c';
 
-const SCHEMA = {"steam": {"tab": "นึ่ง", "fields": [["date", "วันที่"], ["customer", "ลูกค้า"], ["po", "PO"], ["plan", "แผนผลิต"], ["actual", "ผลิตได้"], ["pots", "จำนวนหม้อ"], ["riceKg", "น้ำหนักข้าวที่ใช้ (กก.)"], ["riceLot", "Lot ข้าวที่ใช้"], ["noodleType", "ชนิดเส้น"], ["size", "ขนาดเส้น"], ["steamWaste", "ของเสียนึ่ง (กก.)"], ["dryWaste", "ของเสียอบ (กก.)"], ["water", "น้ำใช้ (หน่วย)"], ["boiler", "น้ำ Boiler (หน่วย)"], ["note", "หมายเหตุ"]]}, "press": {"tab": "รีด", "fields": [["date", "วันที่"], ["lot", "Lot / วันที่ผลิต"], ["customer", "ลูกค้า"], ["po", "PO"], ["noodleType", "ชนิดเส้น"], ["size", "ขนาดเส้นที่รีด/คลี่"], ["batches", "จำนวนหม้อ/Batch"], ["cartColor", "ป้ายรถตากสี"], ["carts", "จำนวนรถตากเส้น"], ["wasteGood", "ของเสีย เศษดี (กก.)"], ["wasteFloor", "ของเสีย เศษพื้น (กก.)"], ["foldScrap", "เศษพับ (กก.)"], ["note", "หมายเหตุ"]]}, "cut": {"tab": "ตัด", "fields": [["date", "วันที่"], ["lot", "Lot / วันที่ผลิต"], ["customer", "ลูกค้า"], ["po", "PO"], ["noodleType", "ชนิดเส้น"], ["size", "ขนาดเส้นที่ตัด"], ["cartColor", "ป้ายรถตากสี"], ["carts", "จำนวนรถตากเส้น"], ["head", "เศษหัว (กก.)"], ["tail", "เศษหาง (กก.)"], ["floor", "เศษพื้น (กก.)"], ["outputKg", "น้ำหนักเส้นที่ได้ (กก.)"], ["note", "หมายเหตุ"]]}, "inkjet": {"tab": "Inkjet", "fields": [["date", "วันที่"], ["customer", "ลูกค้า"], ["po", "PO"], ["product", "ผลิตภัณฑ์"], ["note", "หมายเหตุ"]], "items": [["lot", "Lot / วันที่ผลิต"], ["kg", "จำนวนเส้น (กก.)"], ["bagCode", "Inkjet (ซอง)"], ["cartonCode", "Inkjet (กล่อง)"], ["gross", "ซองสั่ง ไม่หัก%เสีย"], ["net", "ซองสั่ง หัก%เสีย"], ["cartons", "จำนวนกล่อง"]]}, "pack": {"tab": "แพ็ค", "fields": [["date", "วันที่"], ["customer", "ลูกค้า"], ["po", "PO"], ["noodleType", "ชนิดเส้น"], ["size", "ขนาดเส้น มม./ยาว"], ["scrapKg", "เศษเส้น (กก.)"], ["badBags", "ถุงเสีย (ซอง)"], ["prodLot", "Lot ผลิต"], ["yield", "Yield (%)"], ["note", "หมายเหตุ"]], "items": [["inkjetLot", "Lot Inkjet"], ["ordered", "ซองสั่งแพ็ค"], ["packed", "ซองที่แพ็คได้"], ["prodLot", "Lot ผลิต (ของ Lot Inkjet)"]]}};
-const NUMERIC = ['pots','riceKg','steamWaste','dryWaste','water','boiler','batches','carts','wasteGood','wasteFloor','foldScrap',
+const SCHEMA = {"so": {"tab": "SO", "fields": [["date", "วันที่ได้รับ PO"], ["soNo", "ใบสั่งผลิต (SO)"], ["customer", "ชื่อลูกค้า"], ["brand", "แบรนด์"], ["po", "PO"], ["standard", "มาตรฐาน"], ["contact", "ติดต่อ"], ["container", "ขนาดตู้"], ["dueText", "กำหนดส่ง"], ["dueDate", "วันส่ง (ประมาณ)"], ["confirmDate", "วันที่ Confirm ฝ่ายขาย"], ["status", "สถานะ"], ["note", "หมายเหตุ"], ["files", "ไฟล์แนบ (JSON)"]], "items": [["product", "รายการ"], ["kind", "ชนิด (ก๋วยเตี๋ยว/หมี่)"], ["packSize", "ขนาดบรรจุ"], ["outerBox", "กล่องนอก"], ["innerBox", "กล่องใน"], ["sachets", "ซอง"], ["sticker", "สติกเกอร์"], ["noodleKg", "เส้น (กก.)"], ["riceKg", "นึ่งข้าว (กก.)"], ["pots", "จำนวนหม้อ"], ["riceType", "ส่วนประกอบ"]]}, "steam": {"tab": "นึ่ง", "fields": [["date", "วันที่"], ["customer", "ลูกค้า"], ["po", "PO"], ["plan", "แผนผลิต"], ["actual", "ผลิตได้"], ["pots", "จำนวนหม้อ"], ["riceKg", "น้ำหนักข้าวที่ใช้ (กก.)"], ["riceLot", "Lot ข้าวที่ใช้"], ["noodleType", "ชนิดเส้น"], ["size", "ขนาดเส้น"], ["steamWaste", "ของเสียนึ่ง (กก.)"], ["dryWaste", "ของเสียอบ (กก.)"], ["water", "น้ำใช้ (หน่วย)"], ["boiler", "น้ำ Boiler (หน่วย)"], ["note", "หมายเหตุ"]]}, "press": {"tab": "รีด", "fields": [["date", "วันที่"], ["lot", "Lot / วันที่ผลิต"], ["customer", "ลูกค้า"], ["po", "PO"], ["noodleType", "ชนิดเส้น"], ["size", "ขนาดเส้นที่รีด/คลี่"], ["batches", "จำนวนหม้อ/Batch"], ["cartColor", "ป้ายรถตากสี"], ["carts", "จำนวนรถตากเส้น"], ["wasteGood", "ของเสีย เศษดี (กก.)"], ["wasteFloor", "ของเสีย เศษพื้น (กก.)"], ["foldScrap", "เศษพับ (กก.)"], ["note", "หมายเหตุ"]]}, "cut": {"tab": "ตัด", "fields": [["date", "วันที่"], ["lot", "Lot / วันที่ผลิต"], ["customer", "ลูกค้า"], ["po", "PO"], ["noodleType", "ชนิดเส้น"], ["size", "ขนาดเส้นที่ตัด"], ["cartColor", "ป้ายรถตากสี"], ["carts", "จำนวนรถตากเส้น"], ["head", "เศษหัว (กก.)"], ["tail", "เศษหาง (กก.)"], ["floor", "เศษพื้น (กก.)"], ["outputKg", "น้ำหนักเส้นที่ได้ (กก.)"], ["note", "หมายเหตุ"]]}, "inkjet": {"tab": "Inkjet", "fields": [["date", "วันที่"], ["customer", "ลูกค้า"], ["po", "PO"], ["product", "ผลิตภัณฑ์"], ["note", "หมายเหตุ"]], "items": [["lot", "Lot / วันที่ผลิต"], ["kg", "จำนวนเส้น (กก.)"], ["bagCode", "Inkjet (ซอง)"], ["cartonCode", "Inkjet (กล่อง)"], ["gross", "ซองสั่ง ไม่หัก%เสีย"], ["net", "ซองสั่ง หัก%เสีย"], ["cartons", "จำนวนกล่อง"]]}, "pack": {"tab": "แพ็ค", "fields": [["date", "วันที่"], ["customer", "ลูกค้า"], ["po", "PO"], ["noodleType", "ชนิดเส้น"], ["size", "ขนาดเส้น มม./ยาว"], ["scrapKg", "เศษเส้น (กก.)"], ["badBags", "ถุงเสีย (ซอง)"], ["prodLot", "Lot ผลิต"], ["yield", "Yield (%)"], ["note", "หมายเหตุ"]], "items": [["inkjetLot", "Lot Inkjet"], ["ordered", "ซองสั่งแพ็ค"], ["packed", "ซองที่แพ็คได้"], ["prodLot", "Lot ผลิต (ของ Lot Inkjet)"]]}};
+const NUMERIC = ['outerBox','innerBox','sachets','noodleKg','pots','riceKg','steamWaste','dryWaste','water','boiler','batches','carts','wasteGood','wasteFloor','foldScrap',
   'head','tail','floor','kg','gross','net','cartons','ordered','packed','yield'];
 const ORDERS_TAB = 'PO';
 const ORDER_FIELDS = [['customer','ลูกค้า'],['so','SO'],['po','PO'],['product','สินค้า'],['pack','บรรจุ']];
@@ -40,6 +40,7 @@ function handle_(action, p, body) {
     const ss = book_();
     if (action === 'ping') return out_({ ok: true, sheet: ss.getName(), url: ss.getUrl(), counts: counts_(ss), time: new Date().toISOString() });
     if (action === 'all') return out_({ ok: true, data: readAll_(ss), time: new Date().toISOString() });
+    if (action === 'upload') return out_({ ok: true, file: upload_(ss, body || {}) });
     const lock = LockService.getScriptLock();
     lock.waitLock(30000);
     try {
@@ -101,6 +102,7 @@ function room_(sh, line, need) {
 }
 function cellOut_(v, k) {
   if (v === null || v === undefined) return '';
+  if (typeof v === 'object') return JSON.stringify(v);
   if (NUMERIC.indexOf(k.replace(/^_/, '')) >= 0) { if (v === '') return ''; const n = Number(v); return isFinite(n) ? n : String(v); }
   return String(v);
 }
@@ -205,6 +207,26 @@ function replaceAll_(ss, data) {
     if (rows.length) sh.getRange(2, 1, rows.length, w).setValues(rows);
   });
   if (data.orders) writeOrders_(ss, data.orders);
+}
+
+/* ---------- ไฟล์แนบ SO → โฟลเดอร์ใน Google Drive ---------- */
+function upload_(ss, b) {
+  if (!b.data) throw new Error('ไม่มีข้อมูลไฟล์');
+  const name = (b.prefix ? String(b.prefix).replace(/[\\/:*?"<>|]/g, '-') + '_' : '') + (b.name || 'file');
+  const blob = Utilities.newBlob(Utilities.base64Decode(b.data), b.mime || 'application/octet-stream', name);
+  const f = soFolder_(ss).createFile(blob);
+  try { f.setSharing(DriveApp.Access.DOMAIN_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
+  return { id: f.getId(), name: b.name || name, url: f.getUrl(), mime: b.mime || '', size: blob.getBytes().length, at: new Date().toISOString() };
+}
+function soFolder_(ss) {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('SO_FOLDER');
+  if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) {} }
+  let parent;
+  try { parent = DriveApp.getFileById(ss.getId()).getParents().next(); } catch (e) { parent = DriveApp.getRootFolder(); }
+  const folder = parent.createFolder('ไฟล์แนบ SO — ' + ss.getName());
+  props.setProperty('SO_FOLDER', folder.getId());
+  return folder;
 }
 
 /* ทดสอบใน Apps Script: เลือกฟังก์ชัน test แล้วกด Run */

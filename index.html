@@ -254,7 +254,7 @@ window.SEED_DATA={"source":"แผนผลิต 2026.xlsx · บันทึ�
 <style>
 :root{
   --steel:#E9EDEF; --panel:#FFFFFF; --ink:#1E2A31; --muted:#5D6B73; --line:#CBD3D8; --soft:#F4F6F7;
-  --steam:#2F7D6D; --press:#B98A0E; --cut:#2C72B8; --inkjet:#7449AE; --pack:#BC4129;
+  --so:#8A5A2B; --steam:#2F7D6D; --press:#B98A0E; --cut:#2C72B8; --inkjet:#7449AE; --pack:#BC4129;
   --ok:#2F7D4F; --warn:#B4590B; --bad:#B3261E;
   --accent:var(--ink);
   --r-sm:6px; --r-md:10px;
@@ -294,7 +294,7 @@ nav.rail::-webkit-scrollbar{display:none}
 .stn .ct{font-size:12px}
 .stn.station::after{content:"";position:absolute;top:-4px;right:-7px;width:14px;height:4px;background:#4A5C66}
 .stn.station:nth-last-child(3)::after{display:none}
-.stn[data-c="steam"]{border-top-color:var(--steam)} .stn[data-c="press"]{border-top-color:var(--press)}
+.stn[data-c="so"]{border-top-color:var(--so)} .stn[data-c="steam"]{border-top-color:var(--steam)} .stn[data-c="press"]{border-top-color:var(--press)}
 .stn[data-c="cut"]{border-top-color:var(--cut)} .stn[data-c="inkjet"]{border-top-color:var(--inkjet)} .stn[data-c="pack"]{border-top-color:var(--pack)}
 .stn[data-c="dash"],.stn[data-c="data"]{border-top-color:#6F8691;flex-grow:0}
 .stn[aria-current="page"]{background:var(--steel);color:var(--muted)}
@@ -337,6 +337,27 @@ td.wrap{white-space:normal;min-width:180px;max-width:320px}
 .sub{font-size:12.5px;color:var(--muted)}
 
 /* ---------- ภาพรวม ---------- */
+/* ---------- SO ---------- */
+.so-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}
+.so-card{display:block;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-top:5px solid var(--so);border-radius:var(--r-md);padding:14px 16px;cursor:pointer}
+.so-card:hover{border-color:var(--muted)}
+.so-card .so-h{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.so-card .so-h b{font-size:17px}
+.so-card .so-m{color:var(--muted);font-size:13.5px;margin:2px 0 10px}
+.bar{height:8px;background:#E3E8EB;border-radius:4px;overflow:hidden;margin:3px 0 2px}
+.bar i{display:block;height:100%;background:var(--c,#2F7D4F);border-radius:4px}
+.prog{font-size:13.5px;margin-top:8px}
+.prog .row{display:flex;justify-content:space-between;gap:8px}
+.prog .row span{color:var(--muted)}
+.short{color:var(--bad);font-weight:600} .done{color:var(--ok);font-weight:600}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:20px;padding:5px 12px;cursor:pointer;font-size:14px}
+.chip[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.files{list-style:none;margin:0 0 8px;padding:0}
+.files li{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #E3E8EB;font-size:14px}
+.files li a{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sotype{width:100%;font-size:13px;margin-top:6px}
+.sotype td,.sotype th{padding:3px 6px;border-bottom:1px solid #EEF1F2;position:static;background:none}
 .flow{display:grid;grid-template-columns:repeat(5,1fr);gap:0;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;margin-bottom:16px}
 .flow > div{padding:14px 16px;border-right:1px solid #E3E8EB;border-top:5px solid var(--c)}
 .flow > div:last-child{border-right:0}
@@ -378,6 +399,7 @@ legend{font-weight:600;font-size:14px;color:var(--muted);margin-bottom:6px;paddi
 .items table{font-size:13.5px}
 .items td{padding:4px}
 .items input{border:1px solid var(--line);border-radius:5px;padding:6px 8px;width:100%;min-width:90px}
+.items input[data-k="product"]{min-width:260px} .items input[data-k="packSize"],.items input[data-k="riceType"]{min-width:110px}
 .items td.idx{color:var(--muted);text-align:center;width:28px;padding-top:10px}
 
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);opacity:0;background:var(--ink);color:#fff;padding:10px 18px;border-radius:var(--r-sm);transition:.25s;z-index:50;pointer-events:none}
@@ -502,6 +524,7 @@ legend{font-weight:600;font-size:14px;color:var(--muted);margin-bottom:6px;paddi
 
 <main>
   <section class="page" id="p-dash"></section>
+  <section class="page" id="p-so"></section>
   <section class="page" id="p-steam"></section>
   <section class="page" id="p-press"></section>
   <section class="page" id="p-cut"></section>
@@ -524,13 +547,15 @@ legend{font-weight:600;font-size:14px;color:var(--muted);margin-bottom:6px;paddi
 </dialog>
 <datalist id="dl-customer"></datalist><datalist id="dl-po"></datalist><datalist id="dl-type"></datalist>
 <datalist id="dl-size"></datalist><datalist id="dl-color"></datalist><datalist id="dl-product"></datalist>
-<datalist id="dl-bag"></datalist><datalist id="dl-carton"></datalist><datalist id="dl-ricelot"></datalist>
+<datalist id="dl-bag"></datalist><datalist id="dl-kind"><option value="ก๋วยเตี๋ยว"><option value="หมี่"></datalist>
+<datalist id="dl-sostatus"><option value="เปิด"><option value="กำลังผลิต"><option value="ผลิตเสร็จ"><option value="ส่งแล้ว"><option value="ยกเลิก"></datalist><datalist id="dl-std"></datalist><datalist id="dl-carton"></datalist><datalist id="dl-ricelot"></datalist>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 'use strict';
-const VERSION = 'v2.6';
+const VERSION = 'v3.0';
 const CHANGELOG = [
+  ['v3.0', '10 ธ.ค. 2026', 'เพิ่มใบสั่งขาย (SO) + แนบไฟล์ (เก็บใน Google Drive) คำนวณข้าว/หม้อ (ก๋วยเตี๋ยว 250, หมี่ 180 กก./หม้อ) และซอง แล้วเทียบกับไลน์นึ่ง/แพ็คว่ายังขาดเท่าไหร่'],
   ['v2.6', '3 ธ.ค. 2026', 'แพ็ค: จับคู่ Lot ผลิตกับไลน์ Inkjet ทีละแถว (รหัสซองเดียวกันหลาย Lot), Yield ใช้ค่าคำนวณจาก Lot ก่อนค่าเดิมจาก Excel'],
   ['v2.5', '2 ธ.ค. 2026', 'เปิดเว็บทุกครั้งเริ่มที่เดือนปัจจุบันเสมอ (ไม่จำเดือนที่ดูค้างไว้)'],
   ['v2.4', '2 ธ.ค. 2026', 'แพ็ค: Lot ผลิตแยกตาม Lot Inkjet (ดึงจากไลน์ Inkjet) รองรับวันที่แพ็คหลาย Lot, Yield แยกต่อ Lot'],
@@ -547,6 +572,18 @@ const KEY = 'plog2026.data.v1';
 
 /* ===================== นิยามแต่ละไลน์ ===================== */
 const LINES = {
+  so: { name: 'SO', title: 'ใบสั่งขาย (SO)', desc: 'ใบสั่งขาย/ใบสั่งผลิต พร้อมไฟล์แนบ — คำนวณข้าวที่ต้องนึ่ง หม้อ และซองที่ต้องแพ็ค',
+    groups: [
+      ['ใบสั่งขาย', [['soNo','ใบสั่งผลิต (SO)','text','',2],['customer','ชื่อลูกค้า','text','customer'],['brand','แบรนด์','text'],
+        ['po','PO','text','po',2],['standard','มาตรฐาน','text','std'],['status','สถานะ','text','sostatus']]],
+      ['วันที่และการส่ง', [['date','วันที่ได้รับ PO','date'],['confirmDate','วันที่ Confirm ฝ่ายขาย','date'],['dueDate','วันส่ง (ประมาณ)','date'],
+        ['container','ขนาดตู้','text'],['dueText','กำหนดส่ง','text','',2],['contact','ติดต่อ','text','',2]]],
+    ],
+    items: { label: 'รายการสินค้า (ซอง เส้น ข้าว หม้อ คำนวณให้เมื่อใส่กล่องนอก/ขนาดบรรจุ — แก้เองได้)', max: 12, addLabel: '+ เพิ่มรายการ',
+      fields: [['product','รายการ','text','product'],['kind','ชนิด','text','kind'],['packSize','ขนาดบรรจุ','text'],['outerBox','กล่องนอก','num'],['innerBox','กล่องใน','num'],
+        ['sachets','ซอง','num'],['sticker','สติกเกอร์','num'],['noodleKg','เส้น (กก.)','num'],['riceKg','นึ่งข้าว (กก.)','num'],['pots','จำนวนหม้อ','num'],['riceType','ส่วนประกอบ','text']] },
+    calc: r => soCalcBoxes(r),
+    cols: [], sum: [] },
   steam: { name: 'นึ่ง', title: 'ไลน์นึ่ง', desc: 'ข้าวที่ใช้ ของเสียนึ่ง/อบ น้ำใช้ และน้ำ Boiler ต่อวัน',
     groups: [
       ['งาน', [['date','วันที่','date'],['customer','ลูกค้า','text','customer'],['po','PO','text','po',2],
@@ -624,6 +661,7 @@ const LINES = {
     sum: ['scrapKg','badBags'] },
 };
 const ORDER = ['steam','press','cut','inkjet','pack'];
+const ALL_LINES = ['so'].concat(ORDER); // ทุกตารางที่ซิงก์กับชีต
 const COLORS = { 'เหลือง':'#E8C21A','ฟ้า':'#5DA9E9','แดง':'#D9453B','เขียว':'#3E9D5A','ชมพู':'#E58FB4','ส้ม':'#EB8A2F','ม่วง':'#8E62C9','ขาว':'#FFFFFF','น้ำเงิน':'#2B4FA8','ดำ':'#222' };
 
 /* ===================== ตัวช่วย ===================== */
@@ -651,9 +689,9 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 
 /* ===================== ข้อมูล ===================== */
 let DB = load();
-function blankDB() { return { steam: [], press: [], cut: [], inkjet: [], pack: [], orders: [], meta: {} }; }
+function blankDB() { return { so: [], steam: [], press: [], cut: [], inkjet: [], pack: [], orders: [], meta: {} }; }
 function load() {
-  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.steam) return Object.assign(blankDB(), d); } catch (e) {}
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.steam) { const o = Object.assign(blankDB(), d); o.so = normSO(o.so); return o; } } catch (e) {}
   return blankDB();
 }
 function save() {
@@ -715,6 +753,159 @@ function packYield(r) {
 }
 const inMonth = (r, ym) => (r.date || '').slice(0, 7) === ym;
 
+/* ===================== SO: ใบสั่งขาย → ข้าวที่ต้องนึ่ง / หม้อ / ซองที่ต้องแพ็ค ===================== */
+const RICE_FACTOR = 1.15;                         // ข้าวที่ต้องนึ่ง (กก.) = น้ำหนักเส้น × 1.15 (ตามใบ SO)
+const POT_KG = { 'ก๋วยเตี๋ยว': 250, 'หมี่': 180 }; // ข้าวต่อหม้อ (กก.)
+const SO_CLOSED = /^\s*(ส่งแล้ว|ยกเลิก|ปิด)/; // ระวัง: "เปิด" มีคำว่า "ปิด" อยู่ข้างใน
+const r2 = n => Math.round(n * 100) / 100;
+const kindOf = s => /หมี่|vermicelli|\bmee\b|bihun|bee\s?hoon/i.test(String(s || '')) ? 'หมี่' : 'ก๋วยเตี๋ยว';
+const potKg = k => POT_KG[String(k || '').trim()] || POT_KG['ก๋วยเตี๋ยว'];
+function parsePack(s) { // "12 x 220 g" → { n: 12, g: 220 }
+  s = String(s || '').toLowerCase().replace(/,/g, '');
+  let g = 0, rest = s;
+  const m = s.match(/(\d+(?:\.\d+)?)\s*(kg|กก|g|gm|gr|กรัม)\b/) || s.match(/(\d+(?:\.\d+)?)\s*(kg|กก|g|gm|gr|กรัม)/);
+  if (m) { g = +m[1] * (/kg|กก/.test(m[2]) ? 1000 : 1); rest = s.replace(m[0], ' '); }
+  const n = (rest.match(/\d+/) || [])[0];
+  return { n: n ? +n : 0, g };
+}
+const RTYPES = [['ขาว', /ขาว|white/i], ['กล้อง', /กล้อง|brown/i], ['ดำ', /ดำ|black|ไรซ์เบอร์รี่|riceberry/i], ['แดง', /แดง|\bred\b/i], ['ขมิ้น', /ขมิ้น|turmeric/i]];
+const typesOf = s => RTYPES.filter(([, re]) => re.test(String(s || ''))).map(([n]) => n);
+const itemType = it => typesOf(it.product)[0] || typesOf(it.riceType)[0] || 'อื่น ๆ';
+const soTokens = s => uniq(String(s || '').split(/[\/,;\s]+/).map(x => x.trim()).filter(x => x.length >= 3));
+function soMatches(so, r) {
+  const A = soTokens(so.po).concat(soTokens(so.soNo)), B = soTokens(r.po);
+  return A.length > 0 && B.some(x => A.includes(x));
+}
+const itemPots = it => N(it.pots) || (N(it.riceKg) ? N(it.riceKg) / potKg(it.kind || kindOf(it.product)) : 0);
+const steamPots = s => N(s.pots) || (N(s.riceKg) ? N(s.riceKg) / potKg(kindOf(s.noodleType || s.plan)) : 0);
+function soProgress(so, opt) {
+  opt = opt || {};
+  const by = {}, add = (t, k, v) => { (by[t] = by[t] || { reqPots: 0, reqRice: 0, reqSachets: 0, donePots: 0, doneRice: 0, packed: 0 })[k] += v; };
+  const req = { pots: 0, rice: 0, sachets: 0, noodle: 0 };
+  (so.items || []).forEach(it => {
+    const t = itemType(it), p = itemPots(it);
+    req.pots += p; req.rice += N(it.riceKg); req.sachets += N(it.sachets); req.noodle += N(it.noodleKg);
+    add(t, 'reqPots', p); add(t, 'reqRice', N(it.riceKg)); add(t, 'reqSachets', N(it.sachets));
+  });
+  const pick = line => { let l = DB[line].filter(r => soMatches(so, r) && !(opt.line === line && r.id === opt.rec.id)); if (opt.line === line && opt.rec && soMatches(so, opt.rec)) l = l.concat([opt.rec]); return l; };
+  const st = pick('steam'), pk = pick('pack');
+  const done = { pots: 0, rice: 0, packed: 0 };
+  st.forEach(s => { const p = steamPots(s), ts = typesOf(s.noodleType); done.pots += p; done.rice += N(s.riceKg); if (ts.length === 1 && by[ts[0]]) { add(ts[0], 'donePots', p); add(ts[0], 'doneRice', N(s.riceKg)); } });
+  pk.forEach(r => { const n = sumBy(r.items, 'packed'), ts = typesOf(r.noodleType); done.packed += n; if (ts.length === 1 && by[ts[0]]) add(ts[0], 'packed', n); });
+  return { req, done, by, steam: st, pack: pk,
+    short: { pots: Math.max(0, req.pots - done.pots), rice: Math.max(0, req.rice - done.rice), sachets: Math.max(0, req.sachets - done.packed) } };
+}
+function soCalcBoxes(r) {
+  const p = soProgress(r);
+  return [['ซองรวม', fmt(p.req.sachets, 0)], ['เส้นรวม', fmt(p.req.noodle, 0) + ' กก.'], ['ข้าวที่ต้องนึ่ง', fmt(p.req.rice, 0) + ' กก.'], ['หม้อที่ต้องนึ่ง', fmt(p.req.pots, 2)],
+    ['นึ่งแล้ว', fmt(p.done.pots, 2) + ' หม้อ (' + p.steam.length + ' วัน)'], ['ขาดนึ่ง', p.short.pots > 0.005 ? fmt(p.short.pots, 2) + ' หม้อ' : 'ครบแล้ว'],
+    ['แพ็คแล้ว', fmt(p.done.packed, 0) + ' ซอง'], ['ขาดแพ็ค', p.short.sachets > 0 ? fmt(p.short.sachets, 0) + ' ซอง' : 'ครบแล้ว']];
+}
+/* ในฟอร์มนึ่ง/แพ็ค: บอกว่า SO ของ PO นี้ต้องนึ่ง/แพ็คอีกเท่าไหร่ */
+function soHintBoxes(line, r) {
+  if (!r.po) return [];
+  return DB.so.filter(s => !SO_CLOSED.test(s.status || '') && soMatches(s, r)).slice(0, 2).flatMap(s => {
+    const p = soProgress(s, { line, rec: r }), tag = 'SO ' + (s.soNo || s.po);
+    return line === 'steam'
+      ? [[tag + ' ต้องนึ่ง', fmt(p.req.pots, 2) + ' หม้อ'], ['นึ่งแล้ว (รวมรายการนี้)', fmt(p.done.pots, 2) + ' หม้อ'], ['ยังขาด', p.short.pots > 0.005 ? fmt(p.short.pots, 2) + ' หม้อ · ข้าว ' + fmt(p.short.rice, 0) + ' กก.' : 'ครบแล้ว']]
+      : [[tag + ' ต้องแพ็ค', fmt(p.req.sachets, 0) + ' ซอง'], ['แพ็คแล้ว (รวมรายการนี้)', fmt(p.done.packed, 0) + ' ซอง'], ['ยังขาด', p.short.sachets > 0 ? fmt(p.short.sachets, 0) + ' ซอง' : 'ครบแล้ว']];
+  });
+}
+const _steamCalc = LINES.steam.calc, _packCalc = LINES.pack.calc;
+LINES.steam.calc = r => _steamCalc(r).concat(soHintBoxes('steam', r));
+LINES.pack.calc = r => _packCalc(r).concat(soHintBoxes('pack', r));
+function normSO(list) { return (list || []).map(s => { if (typeof s.files === 'string') { try { s.files = JSON.parse(s.files); } catch (e) { s.files = []; } } if (!Array.isArray(s.files)) s.files = []; return s; }); }
+
+/* หน้า SO */
+const SOF = { q: '', all: false };
+function progHTML(label, color, done, req, unit, shortTxt) {
+  const pc = req ? Math.min(100, done / req * 100) : 0;
+  return `<span class="prog" style="--c:var(--${color});display:block"><span class="row"><span>${label}</span><b>${fmt(done, unit === 'หม้อ' ? 2 : 0)} / ${fmt(req, unit === 'หม้อ' ? 2 : 0)} ${unit}</b></span>
+    <span class="bar"><i style="width:${pc.toFixed(1)}%"></i></span><span class="row"><span>${pc.toFixed(0)}%</span>${shortTxt}</span></span>`;
+}
+function soCardHTML(s) {
+  const p = soProgress(s), st = s.status || 'เปิด', closed = SO_CLOSED.test(st);
+  const types = Object.entries(p.by).filter(([, v]) => v.reqPots || v.reqSachets);
+  return `<button type="button" class="so-card" data-so="${s.id}">
+    <span class="so-h"><b>${esc(s.soNo || 'ไม่มีเลข SO')}</b><span class="pill ${closed ? '' : st === 'ผลิตเสร็จ' ? 'ok' : 'warn'}">${esc(st)}</span></span>
+    <span class="so-m" style="display:block">${esc(s.customer || '-')}${s.po ? ' · PO ' + esc(s.po) : ''}${s.standard ? ' · ' + esc(s.standard) : ''}<br>
+      ${s.dueDate ? 'ส่ง ' + dmy(s.dueDate) : esc(s.dueText || '')}${s.container ? ' · ตู้ ' + esc(s.container) : ''}${(s.files || []).length ? ' · 📎 ' + s.files.length + ' ไฟล์' : ''}</span>
+    ${progHTML('นึ่ง', 'steam', p.done.pots, p.req.pots, 'หม้อ', p.short.pots > 0.005 ? `<span class="short">ขาด ${fmt(p.short.pots, 2)} หม้อ · ข้าว ${fmt(p.short.rice, 0)} กก.</span>` : '<span class="done">นึ่งครบแล้ว</span>')}
+    ${progHTML('แพ็ค', 'pack', p.done.packed, p.req.sachets, 'ซอง', p.short.sachets > 0 ? `<span class="short">ขาด ${fmt(p.short.sachets, 0)} ซอง</span>` : '<span class="done">แพ็คครบแล้ว</span>')}
+    ${types.length > 1 ? `<table class="sotype"><tr><th>ข้าว</th><th class="n">ต้องนึ่ง</th><th class="n">นึ่งแล้ว</th><th class="n">ต้องแพ็ค</th><th class="n">แพ็คแล้ว</th></tr>${types.map(([t, v]) =>
+      `<tr><td>${esc(t)}</td><td class="n">${fmt(v.reqPots, 2)}</td><td class="n">${fmt(v.donePots, 2)}</td><td class="n">${fmt(v.reqSachets, 0)}</td><td class="n">${fmt(v.packed, 0)}</td></tr>`).join('')}</table>
+      <span class="sub" style="display:block">แยกตามชนิดข้าวเฉพาะบันทึกที่ระบุชนิดเส้นชนิดเดียว</span>` : ''}
+  </button>`;
+}
+function renderSO() {
+  document.documentElement.style.setProperty('--accent', 'var(--so)');
+  const el = $('#p-so'), open = DB.so.filter(s => !SO_CLOSED.test(s.status || ''));
+  let list = SOF.all ? DB.so.slice() : open;
+  const q = SOF.q.toLowerCase(); if (q) list = list.filter(s => JSON.stringify(s).toLowerCase().includes(q));
+  list.sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999') || (b.date || '').localeCompare(a.date || ''));
+  el.innerHTML = `${gateHTML()}<div class="head"><div class="grow"><h2>ใบสั่งขาย (SO)</h2><p>${LINES.so.desc} · ก๋วยเตี๋ยว ${POT_KG['ก๋วยเตี๋ยว']} กก./หม้อ, หมี่ ${POT_KG['หมี่']} กก./หม้อ, ข้าว = เส้น × ${RICE_FACTOR}</p></div>
+      <div class="chips"><button class="chip" data-f="open" aria-pressed="${!SOF.all}">เปิดอยู่ (${open.length})</button><button class="chip" data-f="all" aria-pressed="${SOF.all}">ทั้งหมด (${DB.so.length})</button></div>
+      <input class="search" type="search" placeholder="ค้นหา SO / ลูกค้า / PO" value="${esc(SOF.q)}" aria-label="ค้นหา SO">
+      <button class="btn pri" data-add>+ บันทึก SO</button></div>
+    <button class="fab" data-add aria-label="บันทึก SO ใหม่">+ บันทึก SO</button>
+    ${list.length ? `<div class="so-grid">${list.map(soCardHTML).join('')}</div>`
+      : `<div class="empty"><h3>${q ? 'ไม่พบ SO ที่ค้นหา' : 'ยังไม่มี SO' + (SOF.all ? '' : 'ที่เปิดอยู่')}</h3><p>กด "+ บันทึก SO" แล้วกรอกตามใบสั่งขาย แนบไฟล์ใบสั่งขาย/PO ได้ในฟอร์ม</p></div>`}`;
+  el.querySelectorAll('[data-add]').forEach(b => b.onclick = () => openForm('so'));
+  el.querySelectorAll('[data-so]').forEach(b => b.onclick = () => openForm('so', DB.so.find(s => s.id === b.dataset.so)));
+  el.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { SOF.all = b.dataset.f === 'all'; renderSO(); });
+  const s = el.querySelector('.search');
+  s.oninput = () => { SOF.q = s.value; const pos = s.selectionStart; renderSO(); const n = $('#p-so .search'); n.focus(); n.setSelectionRange(pos, pos); };
+}
+
+/* ฟอร์ม SO: คำนวณต่อแถว + ไฟล์แนบ */
+function soRowCalc(tr, k) {
+  const g = key => tr.querySelector(`[data-k="${key}"]`), v = key => (g(key) || {}).value || '', set = (key, val) => { if (g(key)) g(key).value = val === '' ? '' : String(val); };
+  if (k === 'product') {
+    if (!v('kind')) set('kind', kindOf(v('product')));
+    if (!v('riceType')) { const ts = typesOf(v('product')); if (ts.length) set('riceType', 'ข้าว' + ts.join('+')); }
+  }
+  const pk = parsePack(v('packSize'));
+  if (['packSize', 'outerBox'].includes(k) && pk.n && v('outerBox') !== '') set('sachets', +v('outerBox') * pk.n);
+  if (['packSize', 'outerBox', 'sachets'].includes(k) && pk.g && v('sachets') !== '') set('noodleKg', r2(+v('sachets') * pk.g / 1000));
+  if (['packSize', 'outerBox', 'sachets', 'noodleKg'].includes(k) && v('noodleKg') !== '') set('riceKg', r2(+v('noodleKg') * RICE_FACTOR));
+  if (['product', 'packSize', 'outerBox', 'sachets', 'noodleKg', 'riceKg', 'kind'].includes(k) && v('riceKg') !== '') set('pots', r2(+v('riceKg') / potKg(v('kind') || kindOf(v('product')))));
+}
+function soFilesHTML() {
+  const files = FORM.rec.files || [];
+  return `<legend>ไฟล์แนบ (ใบสั่งขาย, PO, เอกสารลูกค้า)</legend>
+    ${files.length ? `<ul class="files">${files.map((f, i) => `<li>📎 <a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a><span class="sub">${!f.size ? '' : f.size < 1048576 ? fmt(f.size / 1024, 0) + ' KB' : fmt(f.size / 1048576, 1) + ' MB'}</span>
+      <button type="button" class="btn sm ghost" data-rmfile="${i}" aria-label="เอาไฟล์ ${esc(f.name)} ออก">✕</button></li>`).join('')}</ul>` : '<p class="note">ยังไม่มีไฟล์แนบ</p>'}
+    <label class="btn">+ แนบไฟล์<input type="file" id="soFileIn" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.xlsx,.xls,.docx,.doc,.csv" hidden></label>
+    <span class="note" id="soUpMsg"> PDF / รูป / Excel / Word ไม่เกิน 15 MB ต่อไฟล์ — เก็บใน Google Drive</span>`;
+}
+function drawSoFiles() {
+  const fs = $('#soFiles'); if (!fs) return;
+  fs.innerHTML = soFilesHTML();
+  fs.querySelectorAll('[data-rmfile]').forEach(b => b.onclick = () => { if (!confirm('เอาไฟล์นี้ออกจาก SO? (ไฟล์ยังอยู่ใน Google Drive)')) return; FORM.rec.files.splice(+b.dataset.rmfile, 1); drawSoFiles(); updCalc(); });
+  $('#soFileIn').onchange = e => uploadSoFiles([...e.target.files]);
+}
+async function uploadSoFiles(files) {
+  const msg = t => { const m = $('#soUpMsg'); if (m) m.textContent = ' ' + t; };
+  if (!syncOn()) { toast('ต้องเชื่อม Google Sheets ก่อนจึงจะแนบไฟล์ได้'); return; }
+  const cur = readForm();
+  for (const f of files) {
+    if (f.size > 15 * 1024 * 1024) { toast(f.name + ' ใหญ่เกิน 15 MB'); continue; }
+    msg('กำลังอัปโหลด ' + f.name + ' …');
+    try {
+      const data = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1] || ''); fr.onerror = () => rej(new Error('อ่านไฟล์ไม่ได้')); fr.readAsDataURL(f); });
+      const j = await api(null, { action: 'upload', name: f.name, mime: f.type, data, prefix: cur.soNo || cur.po || '' });
+      FORM.rec.files = (FORM.rec.files || []).concat([j.file]);
+      // เก็บค่าที่พิมพ์ไว้ แล้ววาดส่วนไฟล์ใหม่
+      drawSoFiles(); toast('แนบ ' + f.name + ' แล้ว — กดบันทึกเพื่อเก็บ');
+    } catch (e) {
+      const old = /ไม่รู้จักคำสั่ง/.test(e.message);
+      msg(old ? 'Code.gs ยังเป็นเวอร์ชันเก่า — อัปเดต Code.gs แล้ว Deploy New version ก่อน' : 'อัปโหลดไม่สำเร็จ: ' + e.message);
+      toast('อัปโหลด ' + f.name + ' ไม่สำเร็จ'); return;
+    }
+  }
+}
+
+
 /* ===================== สถานะหน้า ===================== */
 let CUR = 'dash';
 let MONTH = today().slice(0, 7); // เปิดเว็บทุกครั้งเริ่มที่เดือนปัจจุบัน
@@ -728,7 +919,7 @@ function shiftMonth(n) { const [y, m] = MONTH.split('-').map(Number); const d = 
 $('#mPrev').onclick = () => shiftMonth(-1); $('#mNext').onclick = () => shiftMonth(1);
 
 function rail() {
-  const items = [['dash', 'ภาพรวม', '']]
+  const items = [['dash', 'ภาพรวม', ''], ['so', 'SO', DB.so.filter(s => !SO_CLOSED.test(s.status || '')).length + ' เปิดอยู่']]
     .concat(ORDER.map(k => [k, LINES[k].name, DB[k].filter(r => inMonth(r, MONTH)).length + ' รายการ']))
     .concat([['data', 'ข้อมูล', 'นำเข้า/ส่งออก']]);
   $('#rail').innerHTML = items.map(([k, n, c]) =>
@@ -745,7 +936,7 @@ window.addEventListener('hashchange', go);
 
 function render() {
   rail(); lists(); syncPill();
-  if (CUR === 'dash') renderDash(); else if (CUR === 'data') renderData(); else renderLine(CUR);
+  if (CUR === 'dash') renderDash(); else if (CUR === 'data') renderData(); else if (CUR === 'so') renderSO(); else renderLine(CUR);
 }
 
 /* ===================== หน้ารายการของแต่ละไลน์ ===================== */
@@ -831,7 +1022,7 @@ function itemsHTML(spec, items) {
     <thead><tr><th>#</th>${spec.fields.map(f => `<th>${f[1]}</th>`).join('')}<th></th></tr></thead>
     <tbody>${rows.map((it, i) => `<tr data-i="${i}"><td class="idx">${i + 1}</td>${spec.fields.map(f => `<td data-label="${f[1]}"><input data-k="${f[0]}" type="${f[2] === 'num' ? 'number' : f[2] === 'date' && (!it[f[0]] || isISO(it[f[0]])) ? 'date' : 'text'}" ${f[2] === 'num' ? 'step="any" inputmode="decimal"' : ''} ${f[3] ? `list="dl-${f[3]}"` : ''} value="${esc(it[f[0]])}" aria-label="${f[1]} แถว ${i + 1}"></td>`).join('')}
       <td><button type="button" class="btn sm ghost" data-rm="${i}" aria-label="ลบแถว ${i + 1}">✕</button></td></tr>`).join('')}</tbody>
-  </table></div>${rows.length < spec.max ? '<button type="button" class="btn sm" data-addrow style="margin-top:8px">+ เพิ่ม Lot</button>' : ''}</fieldset>`;
+  </table></div>${rows.length < spec.max ? `<button type="button" class="btn sm" data-addrow style="margin-top:8px">${spec.addLabel || '+ เพิ่ม Lot'}</button>` : ''}</fieldset>`;
 }
 function readItems() {
   return [...document.querySelectorAll('#dlgBody .items tbody tr')].map(tr => {
@@ -850,6 +1041,7 @@ function drawForm(rec) {
   let html = groups.map(([t, fs]) => `<fieldset><legend>${t}</legend><div class="fg">${fs.map(f => fieldHTML(f, rec[f[0]])).join('')}</div></fieldset>`).join('');
   if (L.items) html += itemsHTML(L.items, rec.items);
   if (L.after) html += `<fieldset><legend>${L.after[0]}</legend><div class="fg">${L.after[1].map(f => fieldHTML(f, rec[f[0]])).join('')}</div></fieldset>`;
+  if (FORM.k === 'so') html += `<fieldset id="soFiles"></fieldset>`;
   html += `<div class="calc" id="calc"></div>`;
   html += `<fieldset><div class="fg">${fieldHTML(['note','หมายเหตุ','area','',4], rec.note)}</div></fieldset>`;
   $('#dlgBody').innerHTML = html;
@@ -861,6 +1053,10 @@ function drawForm(rec) {
   // เลือก PO แล้วเติมลูกค้าให้อัตโนมัติ
   const po = $('#f_po'), cu = $('#f_customer');
   if (po && cu) po.addEventListener('change', () => { const o = DB.orders.find(o => o.po === po.value); if (o && !cu.value) cu.value = o.customer; });
+  if (FORM.k === 'so') {
+    drawSoFiles();
+    b.querySelectorAll('.items tbody').forEach(tb => tb.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.k; if (k) { soRowCalc(e.target.closest('tr'), k); updCalc(); } }));
+  }
   if (FORM.k === 'pack') {
     const y = $('#f_yield'); if (y) y.placeholder = 'ว่างไว้ = คำนวณจาก Lot';
     const trs = () => [...document.querySelectorAll('#dlgBody .items tbody tr')];
@@ -883,9 +1079,9 @@ function drawForm(rec) {
 function updCalc() { const r = readForm(); $('#calc').innerHTML = LINES[FORM.k].calc(r).map(([a, b]) => `<div>${a}<b>${b}</b></div>`).join(''); }
 function openForm(k, rec) {
   const isNew = !rec || !rec.id;
-  FORM = { k, rec: rec ? JSON.parse(JSON.stringify(rec)) : { date: today() } };
+  FORM = { k, rec: rec ? JSON.parse(JSON.stringify(rec)) : (k === 'so' ? { date: today(), status: 'เปิด', files: [] } : { date: today() }) };
   document.documentElement.style.setProperty('--accent', `var(--${k})`);
-  $('#dlgTitle').textContent = (isNew ? 'บันทึก' : 'แก้ไข') + LINES[k].title + (isNew ? '' : ' · ' + dmy(rec.date));
+  $('#dlgTitle').textContent = (isNew ? 'บันทึก' : 'แก้ไข') + LINES[k].title + (isNew ? '' : ' · ' + (k === 'so' ? (rec.soNo || rec.po || dmy(rec.date)) : dmy(rec.date)));
   $('#dlgDel').hidden = isNew;
   lists(); drawForm(FORM.rec);
   $('#dlg').showModal();
@@ -904,12 +1100,12 @@ $('#frm').addEventListener('submit', e => {
   }
   r.updatedAt = new Date().toISOString();
   save(); enqueue({ action: 'upsert', line: FORM.k, record: r }); $('#dlg').close();
-  if (r.date.slice(0, 7) !== MONTH) setMonth(r.date.slice(0, 7)); else render();
-  toast('บันทึก' + LINES[FORM.k].name + ' ' + dmy(r.date) + ' แล้ว');
+  if (FORM.k !== 'so' && r.date.slice(0, 7) !== MONTH) setMonth(r.date.slice(0, 7)); else render();
+  toast('บันทึก' + LINES[FORM.k].name + ' ' + (FORM.k === 'so' ? (r.soNo || r.po || '') : dmy(r.date)) + ' แล้ว');
 });
 $('#dlgCancel').onclick = $('#dlgX').onclick = () => $('#dlg').close();
 $('#dlgDel').onclick = () => {
-  if (!confirm('ลบบันทึก' + LINES[FORM.k].name + ' วันที่ ' + dmy(FORM.rec.date) + ' ?')) return;
+  if (!confirm('ลบบันทึก' + LINES[FORM.k].name + ' ' + (FORM.k === 'so' ? (FORM.rec.soNo || FORM.rec.po || '') : 'วันที่ ' + dmy(FORM.rec.date)) + ' ?')) return;
   DB[FORM.k] = DB[FORM.k].filter(x => x.id !== FORM.rec.id); save(); enqueue({ action: 'delete', line: FORM.k, id: FORM.rec.id }); $('#dlg').close(); render(); toast('ลบรายการแล้ว');
 };
 
@@ -917,12 +1113,13 @@ $('#dlgDel').onclick = () => {
 function lists() {
   const all = ORDER.flatMap(k => DB[k]);
   const fill = (id, arr) => { $('#dl-' + id).innerHTML = uniq(arr).sort().slice(0, 400).map(v => `<option value="${esc(v)}">`).join(''); };
-  fill('customer', DB.orders.map(o => o.customer).concat(all.map(r => r.customer)));
-  fill('po', DB.orders.map(o => o.po).concat(all.map(r => r.po)));
+  fill('customer', DB.orders.map(o => o.customer).concat(all.map(r => r.customer), DB.so.map(s => s.customer)));
+  fill('po', DB.so.filter(s => !SO_CLOSED.test(s.status || '')).map(s => s.po).concat(DB.orders.map(o => o.po), all.map(r => r.po)));
+  fill('std', ['EU organic', 'USDA organic', 'JAS organic', 'Conventional'].concat(DB.so.map(s => s.standard)));
   fill('type', ['เส้นขาว','เส้นกล้อง','เส้นดำ','เส้นแดง','เส้นกล้องขมิ้น','หมี่ขาว','หมี่กล้อง'].concat(all.map(r => r.noodleType)));
   fill('size', ['0.6 มม.','1 มม.','1.5 มม.','3 มม.','4 มม.','15 มม.','19 cm.','20.5 cm.','21.5 cm.'].concat(all.map(r => r.size)));
   fill('color', Object.keys(COLORS).concat(all.map(r => r.cartColor)));
-  fill('product', DB.orders.flatMap(o => o.items.map(i => i.product)).concat(DB.inkjet.map(r => r.product)));
+  fill('product', DB.so.flatMap(s => (s.items || []).map(i => i.product)).concat(DB.orders.flatMap(o => o.items.map(i => i.product)), DB.inkjet.map(r => r.product)));
   const seen = new Set();
   $('#dl-bag').innerHTML = DB.inkjet.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 80).flatMap(r => (r.items || []).map(i => [i.bagCode, i.lot, r])).filter(([b, l]) => b && !seen.has(b + l) && seen.add(b + l))
     .map(([b, l, r]) => `<option value="${esc(b)}" label="Lot ${esc(dmy(l))} · ${esc(r.customer || '')} ${esc(r.po || '')}">`).join('');
@@ -943,6 +1140,15 @@ function monthStats(ym) {
     ijNet: ij.reduce((a, r) => a + sumBy(r.items, 'net'), 0), ijCartons: ij.reduce((a, r) => a + sumBy(r.items, 'cartons'), 0), ijKg: ij.reduce((a, r) => a + sumBy(r.items, 'kg'), 0),
     ordered: pk.reduce((a, r) => a + sumBy(r.items, 'ordered'), 0), packed: pk.reduce((a, r) => a + sumBy(r.items, 'packed'), 0),
     packScrap: sumBy(pk, 'scrapKg'), badBags: sumBy(pk, 'badBags'), yieldAvg: yl.length ? yl.reduce((a, b) => a + b, 0) / yl.length : 0 };
+}
+function soDashHTML() {
+  const open = DB.so.filter(s => !SO_CLOSED.test(s.status || '')).sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999'));
+  if (!open.length) return '';
+  return `<div class="card" style="margin-bottom:16px"><h3>SO ที่ยังไม่เสร็จ (${open.length}) <a class="sub" href="#so" style="font-weight:400">ดูทั้งหมด</a></h3><div class="tablewrap" style="max-height:300px"><table>
+    <thead><tr><th>SO</th><th>ลูกค้า</th><th>PO</th><th>กำหนดส่ง</th><th class="n">ต้องนึ่ง (หม้อ)</th><th class="n">ขาดนึ่ง</th><th class="n">ต้องแพ็ค (ซอง)</th><th class="n">ขาดแพ็ค</th></tr></thead>
+    <tbody>${open.map(s => { const p = soProgress(s); return `<tr class="click" data-so="${s.id}"><td>${esc(s.soNo || '-')}</td><td>${esc(s.customer || '')}</td><td>${esc(s.po || '')}</td><td>${s.dueDate ? dmy(s.dueDate) : esc(s.dueText || '')}</td>
+      <td class="n">${fmt(p.req.pots, 2)}</td><td class="n">${p.short.pots > 0.005 ? `<span class="short">${fmt(p.short.pots, 2)}</span>` : '<span class="done">ครบ</span>'}</td>
+      <td class="n">${fmt(p.req.sachets, 0)}</td><td class="n">${p.short.sachets > 0 ? `<span class="short">${fmt(p.short.sachets, 0)}</span>` : '<span class="done">ครบ</span>'}</td></tr>`; }).join('')}</tbody></table></div></div>`;
 }
 function renderDash() {
   document.documentElement.style.setProperty('--accent', 'var(--ink)');
@@ -986,6 +1192,7 @@ function renderDash() {
       ${station('inkjet', fmt(m.ijNet, 0), 'ซอง', [['กล่อง', fmt(m.ijCartons, 0)], ['เส้นที่ใช้', fmt(m.ijKg, 0) + ' กก.']])}
       ${station('pack', fmt(m.packed, 0), 'ซองแพ็คได้', [['สั่งแพ็ค', fmt(m.ordered, 0)], ['ถุงเสีย', fmt(m.badBags, 0) + ' ซอง'], ['เศษเส้น', fmt(m.packScrap) + ' กก.'], ['Yield เฉลี่ย', m.yieldAvg ? fmt(m.yieldAvg, 1) + '%' : '–']])}
     </div>
+    ${soDashHTML()}
     <div class="grid2">
       <div class="card"><h3>ข้าวที่ใช้และ %ของเสียนึ่ง+อบ รายวัน</h3><div class="chartbox"><canvas id="cDaily" aria-label="กราฟข้าวที่ใช้รายวัน"></canvas></div></div>
       <div class="card"><h3>ต้องตรวจสอบ (${alerts.length})</h3>${alerts.length ? `<ul class="alerts">${alerts.slice(0, 12).map(a => `<li><span class="pill ${a[0]}">${a[1]}</span><span>${esc(a[2])}</span></li>`).join('')}</ul>${alerts.length > 12 ? `<p class="sub">และอีก ${alerts.length - 12} รายการ</p>` : ''}` : '<p class="note">ไม่มีรายการผิดปกติในเดือนนี้</p>'}</div>
@@ -1006,6 +1213,7 @@ function renderDash() {
           <td class="n">${s.rice ? pct(s.sw + s.dw, s.rice) : ''}</td><td class="n">${s.pots ? ratio(s.water, s.pots) : ''}</td><td class="n">${s.cutOut ? fmt(s.cutOut, 0) : ''}</td><td class="n">${s.packed ? fmt(s.packed, 0) : ''}</td>
           <td class="n">${s.badBags ? fmt(s.badBags, 0) : ''}</td><td class="n">${s.yieldAvg ? fmt(s.yieldAvg, 1) + '%' : ''}</td></tr>`; }).join('')}</tbody></table></div></div>`;
   el.querySelectorAll('[data-ym]').forEach(a => a.onclick = e => { e.preventDefault(); setMonth(a.dataset.ym); });
+  el.querySelectorAll('tr[data-so]').forEach(tr => tr.onclick = () => openForm('so', DB.so.find(s => s.id === tr.dataset.so)));
   $('#xMonth').onclick = () => exportExcel(MONTH);
   drawDaily(m);
 }
@@ -1034,7 +1242,7 @@ let PENDING = null;
 function renderData() {
   document.documentElement.style.setProperty('--accent', 'var(--ink)');
   const el = $('#p-data');
-  const cnt = ORDER.map(k => `${LINES[k].name} ${DB[k].length}`).join(' · ');
+  const cnt = ALL_LINES.map(k => `${LINES[k].name} ${DB[k].length}`).join(' · ');
   el.innerHTML = `
   <div class="head"><div class="grow"><h2>ข้อมูล</h2><p>${syncOn() ? 'ข้อมูลเก็บใน Google Sheets และสำเนาในเครื่องนี้' : 'ข้อมูลเก็บในเบราว์เซอร์ของเครื่องนี้'} (${cnt})</p></div></div>
   <div class="stack">
@@ -1142,6 +1350,12 @@ function exportExcel(ym) {
     'ตัด': pick('cut').map(r => Object.assign(flat('cut', r), { 'เศษรวม (กก.)': N(r.head) + N(r.tail) + N(r.floor), 'หมายเหตุ': r.note || '' })),
     'Inkjet': pick('inkjet').flatMap(r => (r.items && r.items.length ? r.items : [{}]).map((it, i) => Object.assign(flat('inkjet', r), { 'ลำดับ': i + 1 },
       Object.fromEntries(LINES.inkjet.items.fields.map(f => [f[1], it[f[0]] ?? ''])), { 'หมายเหตุ': i ? '' : (r.note || '') }))),
+    'SO': DB.so.slice().sort((a, b) => (a.date || '').localeCompare(b.date || '')).flatMap(s => (s.items && s.items.length ? s.items : [{}]).map((it, i) => {
+      const p = i ? null : soProgress(s);
+      return Object.assign({ 'ใบสั่งผลิต (SO)': s.soNo, 'ลูกค้า': s.customer, 'แบรนด์': s.brand, 'PO': s.po, 'มาตรฐาน': s.standard, 'วันที่ได้รับ PO': s.date, 'กำหนดส่ง': s.dueText, 'วันส่ง': s.dueDate, 'สถานะ': s.status, 'ลำดับ': i + 1 },
+        Object.fromEntries(LINES.so.items.fields.map(f => [f[1], it[f[0]] ?? ''])),
+        p ? { 'นึ่งแล้ว (หม้อ)': r2(p.done.pots), 'ขาดนึ่ง (หม้อ)': r2(p.short.pots), 'แพ็คแล้ว (ซอง)': p.done.packed, 'ขาดแพ็ค (ซอง)': p.short.sachets, 'ไฟล์แนบ': (s.files || []).map(f => f.url).join(' '), 'หมายเหตุ': s.note || '' } : {});
+    })),
     'แพ็ค': pick('pack').flatMap(r => (r.items && r.items.length ? r.items : [{}]).map((it, i) => Object.assign({ 'วันที่': r.date, 'ลูกค้า': r.customer, 'PO': r.po, 'ลำดับ': i + 1 },
       Object.fromEntries(LINES.pack.items.fields.map(f => [f[1], f[0] === 'prodLot' ? ((packItemLots(r)[i] || {}).lot || '') : (it[f[0]] ?? '')])), i ? {} : { 'เศษเส้น': r.scrapKg, 'ถุงเสีย': r.badBags, 'ชนิดเส้น': r.noodleType, 'ขนาดเส้น': r.size, 'Yield %': (packYield(r) || {}).v ?? r.yield, 'หมายเหตุ': r.note || '' }))),
   };
@@ -1179,6 +1393,7 @@ try { Object.assign(SY, JSON.parse(localStorage.getItem(SYNC_KEY) || '{}')); } c
 if (!SY.url || (DEFAULT_SHEETS_URL && SY.url !== DEFAULT_SHEETS_URL && !SY.custom)) SY.url = DEFAULT_SHEETS_URL;
 let QUEUE = []; try { QUEUE = JSON.parse(localStorage.getItem(Q_KEY) || '[]'); } catch (e) {}
 let TRIED = { url: '', code: '' };
+let SERVER_OLD = false;
 let SST = { s: 'off', msg: '' }, FLUSHING = false, PULLING = false, LASTSIG = '';
 const syncOn = () => !!SY.url;
 const syncNote = () => syncOn() ? '\n\nข้อมูลใน Google Sheets จะถูกแทนที่ด้วยเช่นกัน (ทุกเครื่องจะเห็นข้อมูลชุดใหม่)' : '';
@@ -1219,30 +1434,39 @@ function enqueue(op) {
   else { const id = op.record ? op.record.id : op.id; QUEUE = QUEUE.filter(q => !(q.line === op.line && (q.record ? q.record.id : q.id) === id && q.action !== 'replaceAll')); }
   QUEUE.push(op); sySave(); syncPill(); flush();
 }
-function pushAll() { if (syncOn()) enqueue({ action: 'replaceAll', data: { steam: DB.steam, press: DB.press, cut: DB.cut, inkjet: DB.inkjet, pack: DB.pack, orders: DB.orders } }); }
+function pushAll() { if (syncOn()) enqueue({ action: 'replaceAll', data: { so: DB.so, steam: DB.steam, press: DB.press, cut: DB.cut, inkjet: DB.inkjet, pack: DB.pack, orders: DB.orders } }); }
 async function flush() {
-  if (!syncOn() || FLUSHING || !QUEUE.length) return;
+  if (!syncOn() || FLUSHING || !QUEUE.some(q => !q.held)) return;
   FLUSHING = true; setSync('sending');
   try {
-    while (QUEUE.length) { await api(null, QUEUE[0]); QUEUE.shift(); sySave(); }
-    SY.lastPull = SY.lastPull || new Date().toISOString(); setSync('ok');
+    let i = 0;
+    while (i < QUEUE.length) {
+      const op = QUEUE[i];
+      if (op.held) { i++; continue; }
+      try { await api(null, op); QUEUE.splice(i, 1); sySave(); }
+      catch (e) { if (/ไม่รู้จักไลน์/.test(e.message)) { op.held = true; SERVER_OLD = true; sySave(); i++; } else throw e; }
+    }
+    SY.lastPull = SY.lastPull || new Date().toISOString();
+    if (QUEUE.some(q => q.held)) setSync('error', 'SO ยังไม่ขึ้น Google Sheets เพราะ Code.gs ยังเป็นเวอร์ชันเก่า — อัปเดต Code.gs แล้ว Deploy New version'); else setSync('ok');
   } catch (e) { setSync(e.net ? 'offline' : 'error', e.message); }
   FLUSHING = false;
 }
 async function pull(force) {
   if (!syncOn() || PULLING) return false;
-  if (QUEUE.length) { await flush(); if (QUEUE.length) return false; }
+  if (QUEUE.some(q => !q.held)) { await flush(); if (QUEUE.some(q => !q.held)) return false; }
   PULLING = true;
   try {
     const j = await api({ action: 'all' });
     const sig = JSON.stringify(j.data);
-    if (QUEUE.length) return false; // มีงานใหม่ระหว่างดึง รอรอบหน้า
+    if (QUEUE.some(q => !q.held)) return false; // มีงานใหม่ระหว่างดึง รอรอบหน้า
     let mine = [];
     if (!SY.lastPull) { // เชื่อมครั้งแรกในเครื่องนี้: เก็บสำรอง + ส่งรายการที่บันทึกเองในเครื่องขึ้นชีต
       try { localStorage.setItem('plog2026.presync', JSON.stringify(DB)); } catch (e) {}
-      mine = ORDER.flatMap(k => DB[k].filter(r => r.createdAt && !(j.data[k] || []).some(x => x.id === r.id)).map(r => [k, r]));
+      mine = ALL_LINES.filter(k => j.data[k]).flatMap(k => DB[k].filter(r => r.createdAt && !(j.data[k] || []).some(x => x.id === r.id)).map(r => [k, r]));
     }
     ORDER.forEach(k => DB[k] = j.data[k] || []); DB.orders = j.data.orders || [];
+    if (j.data.so) { DB.so = normSO(j.data.so); if (SERVER_OLD) { SERVER_OLD = false; QUEUE.forEach(q => delete q.held); sySave(); setTimeout(flush, 50); } }
+    else SERVER_OLD = true; // Code.gs เก่ายังไม่มีแท็บ SO — เก็บ SO ไว้ในเครื่องก่อน
     if (mine.length) { mine.forEach(([k, r]) => { DB[k].push(r); QUEUE.push({ action: 'upsert', line: k, record: r }); }); sySave(); setTimeout(flush, 50); toast('ส่งรายการที่บันทึกไว้ในเครื่องนี้ขึ้นชีต ' + mine.length + ' รายการ'); }
     DB.meta.pulledAt = new Date().toISOString(); save();
     SY.lastPull = new Date().toISOString(); sySave(); setSync('ok');
