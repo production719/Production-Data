@@ -368,6 +368,7 @@ td.wrap{white-space:normal;min-width:180px;max-width:320px}
 .big{font-size:26px;font-weight:700;line-height:1.15;margin:2px 0 6px}
 .big small{font-size:13px;font-weight:500;color:var(--muted);margin-left:4px}
 .grid2{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;margin-bottom:16px}
+.grid2 > *{min-width:0}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);padding:16px}
 .card h3{margin:0 0 10px;font-size:16px;font-weight:600}
 .chartbox{position:relative;height:260px}
@@ -557,8 +558,9 @@ legend{font-weight:600;font-size:14px;color:var(--muted);margin-bottom:6px;paddi
 
 <script>
 'use strict';
-const VERSION = 'v3.4';
+const VERSION = 'v3.5';
 const CHANGELOG = [
+  ['v3.5', '11 ธ.ค. 2026', 'ภาพรวม: แยกก๋วยเตี๋ยว/หมี่ — ข้าวที่ใช้ หม้อ และน้ำหนักเส้นที่ได้ ทั้งเดือนและรายเดือนทั้งปี (ส่งออก Excel ได้)'],
   ['v3.4', '11 ธ.ค. 2026', 'ไลน์ตัดดึงน้ำหนักข้าวที่นึ่งของ Lot จากไลน์นึ่ง (รวมทุกบันทึกนึ่งวันนั้น แยกตาม PO/ลูกค้า) แสดงในฟอร์ม ตาราง และส่งออก Excel; เลือก Lot แล้วเติมลูกค้า/PO/ชนิดเส้นให้'],
   ['v3.3', '11 ธ.ค. 2026', 'อ่านใบ SO จาก PDF/รูปได้ในเบราว์เซอร์เลย ไม่ต้องรอ Apps Script: PDF อ่านตัวหนังสือตรง, รูป/สแกนใช้ OCR ไทย (ใช้ OCR ของ Google ถ้าพร้อม)'],
   ['v3.2.1', '10 ธ.ค. 2026', 'แก้คิวติด "Cannot read properties of undefined (reading tab)" เมื่อ Code.gs ยังเป็นเวอร์ชันเก่า — พักรายการ SO ไว้ ส่งรายการอื่นต่อได้'],
@@ -1442,6 +1444,67 @@ function monthStats(ym) {
     ordered: pk.reduce((a, r) => a + sumBy(r.items, 'ordered'), 0), packed: pk.reduce((a, r) => a + sumBy(r.items, 'packed'), 0),
     packScrap: sumBy(pk, 'scrapKg'), badBags: sumBy(pk, 'badBags'), yieldAvg: yl.length ? yl.reduce((a, b) => a + b, 0) / yl.length : 0 };
 }
+/* ===================== แยกก๋วยเตี๋ยว / หมี่ ===================== */
+const KINDS = ['ก๋วยเตี๋ยว', 'หมี่'];
+/* ชนิดของแต่ละส่วน: มีคำว่า หมี่ → หมี่, เส้น/ก๋วยเตี๋ยว → ก๋วยเตี๋ยว, ไม่มี (เช่น ผักเคล, ดำ) → ตามส่วนก่อนหน้า */
+const partKinds = parts => { let last = 'ก๋วยเตี๋ยว'; return parts.map(p => { if (/หมี่|vermicelli|\bmee\b/i.test(p)) last = 'หมี่'; else if (/เส้น|ก๋วยเตี๋ยว|noodle|อูด้ง|udon/i.test(p)) last = 'ก๋วยเตี๋ยว'; return last; }); };
+const typeParts = s => String(s || '').split(/[\/+,&]| และ /).map(x => x.trim()).filter(Boolean);
+/* แบ่งค่า (ข้าวที่นึ่ง หรือ เส้นที่ได้) ของบันทึกหนึ่งรายการ ให้ก๋วยเตี๋ยว/หมี่ — บันทึกที่ผสมหลายชนิด:
+   นึ่ง → แบ่งตามจำนวนหม้อ/Batch ในช่องแผนผลิต/ผลิตได้ (หมี่ 130, ก๋วยเตี๋ยว 250 กก./หม้อ)
+   ตัด → แบ่งตามตัวเลขที่คั่นด้วย / ในช่องเส้นที่ได้ (เช่น 943/87) ตามลำดับชนิดเส้น */
+function splitKind(rec, line) {
+  const out = { 'ก๋วยเตี๋ยว': 0, 'หมี่': 0, 'ผสม': 0 }, val = N(line === 'steam' ? rec.riceKg : rec.outputKg);
+  if (!val) return out;
+  const parts = typeParts(rec.noodleType), pk = partKinds(parts), kinds = uniq(pk);
+  if (!parts.length) { out['ก๋วยเตี๋ยว'] += val; return out; } // ไม่ระบุชนิด = ก๋วยเตี๋ยว (ส่วนใหญ่)
+  if (kinds.length === 1) { out[kinds[0]] += val; return out; }
+  if (line === 'cut') {
+    const nums = String(rec.outputKg || '').split('/').map(x => parseFloat(String(x).replace(/[^\d.]/g, ''))).filter(x => isFinite(x));
+    if (nums.length === parts.length) { parts.forEach((p, i) => out[pk[i]] += nums[i]); return out; }
+    // น้ำหนักเดียว: แบ่งตามสัดส่วนข้าวของ Lot นั้นในไลน์นึ่ง
+    const L = riceOfLot(rec.lot, rec);
+    if (L) { const w = { 'ก๋วยเตี๋ยว': 0, 'หมี่': 0 }; L.recs.forEach(s => { const sp = splitKind(s, 'steam'); w['ก๋วยเตี๋ยว'] += sp['ก๋วยเตี๋ยว']; w['หมี่'] += sp['หมี่']; });
+      const tot = w['ก๋วยเตี๋ยว'] + w['หมี่']; if (tot && w['ก๋วยเตี๋ยว'] && w['หมี่']) { KINDS.forEach(k => out[k] += val * w[k] / tot); return out; } }
+  } else {
+    const txt = (rec.actual || '') + ' ' + (rec.plan || ''), w = { 'ก๋วยเตี๋ยว': 0, 'หมี่': 0 };
+    const re = /([ก-๙A-Za-z][^\d+\/]*?)\s*(\d+(?:\.\d+)?)\s*(หม้อ|ba?c?th|bacth|batch)/gi; let m;
+    let lastK = 'ก๋วยเตี๋ยว';
+    while ((m = re.exec(txt))) { const k = /หมี่|vermi/i.test(m[1]) ? 'หมี่' : /เส้น|ก๋วยเตี๋ยว|noodle/i.test(m[1]) ? 'ก๋วยเตี๋ยว' : lastK; lastK = k; w[k] += +m[2] * potKg(k); }
+    const tot = w['ก๋วยเตี๋ยว'] + w['หมี่'];
+    if (tot && w['ก๋วยเตี๋ยว'] && w['หมี่']) { KINDS.forEach(k => out[k] += val * w[k] / tot); return out; }
+  }
+  out['ผสม'] += val; return out;
+}
+function kindStats(ym) {
+  const z = () => ({ rice: 0, pots: 0, days: 0, noodle: 0 }), s = { 'ก๋วยเตี๋ยว': z(), 'หมี่': z(), 'ผสม': z() };
+  DB.steam.filter(r => inMonth(r, ym)).forEach(r => { const sp = splitKind(r, 'steam'), rice = N(r.riceKg), p = steamPots(r);
+    Object.keys(sp).forEach(k => { if (sp[k]) { s[k].rice += sp[k]; s[k].pots += rice ? p * sp[k] / rice : 0; s[k].days++; } }); });
+  DB.cut.filter(r => inMonth(r, ym)).forEach(r => { const sp = splitKind(r, 'cut'); Object.keys(sp).forEach(k => s[k].noodle += sp[k]); });
+  return s;
+}
+function kindDashHTML() {
+  const s = kindStats(MONTH), y = MONTH.slice(0, 4);
+  const rows = ['ก๋วยเตี๋ยว', 'หมี่'].concat(s['ผสม'].rice || s['ผสม'].noodle ? ['ผสม'] : []);
+  const tot = rows.reduce((a, k) => ({ rice: a.rice + s[k].rice, pots: a.pots + s[k].pots, noodle: a.noodle + s[k].noodle }), { rice: 0, pots: 0, noodle: 0 });
+  if (!tot.rice && !tot.noodle) return '';
+  const label = { 'ก๋วยเตี๋ยว': 'ก๋วยเตี๋ยว', 'หมี่': 'หมี่', 'ผสม': 'ผสม (แยกไม่ได้)' };
+  const year = TH_M.map((n, i) => { const ym = y + '-' + String(i + 1).padStart(2, '0'), k = kindStats(ym); return { n, ym, k }; }).filter(x => x.k['ก๋วยเตี๋ยว'].rice + x.k['หมี่'].rice + x.k['ผสม'].rice + x.k['ก๋วยเตี๋ยว'].noodle + x.k['หมี่'].noodle);
+  const yt = KINDS.reduce((a, k) => (a[k] = year.reduce((b, x) => ({ rice: b.rice + x.k[k].rice, noodle: b.noodle + x.k[k].noodle }), { rice: 0, noodle: 0 }), a), {});
+  return `<div class="grid2">
+    <div class="card"><h3>ก๋วยเตี๋ยว / หมี่ · ${monthName(MONTH)}</h3><div class="tablewrap"><table>
+      <thead><tr><th>ประเภท</th><th class="n">วันนึ่ง</th><th class="n">หม้อ</th><th class="n">ข้าวที่ใช้ กก.</th><th class="n">สัดส่วนข้าว</th><th class="n">เส้นที่ได้ กก.</th><th class="n">เส้น ÷ ข้าว</th></tr></thead>
+      <tbody>${rows.map(k => `<tr><td><b>${label[k]}</b></td><td class="n">${s[k].days || ''}</td><td class="n">${s[k].pots ? fmt(s[k].pots, 1) : ''}</td><td class="n">${fmt(s[k].rice, 0)}</td>
+        <td class="n">${pct(s[k].rice, tot.rice)}</td><td class="n">${fmt(s[k].noodle, 0)}</td><td class="n">${s[k].rice && s[k].noodle ? pct(s[k].noodle, s[k].rice) : ''}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td>รวม</td><td></td><td class="n">${fmt(tot.pots, 1)}</td><td class="n">${fmt(tot.rice, 0)}</td><td></td><td class="n">${fmt(tot.noodle, 0)}</td><td class="n">${pct(tot.noodle, tot.rice)}</td></tr></tfoot></table></div>
+      <p class="sub" style="margin:8px 0 0">ข้าว = จากไลน์นึ่ง (วันที่นึ่งในเดือนนี้) · เส้นที่ได้ = จากไลน์ตัด (วันที่ตัดในเดือนนี้) · บันทึกที่ผสมหลายชนิดแบ่งตามจำนวนหม้อ/Batch หรือตัวเลขที่คั่นด้วย /</p></div>
+    <div class="card"><h3>แยกประเภทรายเดือน ${y}</h3><div class="tablewrap" style="max-height:340px"><table>
+      <thead><tr><th>เดือน</th><th class="n">ข้าว ก๋วยเตี๋ยว</th><th class="n">ข้าว หมี่</th><th class="n">เส้น ก๋วยเตี๋ยว</th><th class="n">เส้น หมี่</th></tr></thead>
+      <tbody>${year.map(x => `<tr ${x.ym === MONTH ? 'style="background:#EEF3F5;font-weight:600"' : ''}><td>${x.n}</td><td class="n">${fmt(x.k['ก๋วยเตี๋ยว'].rice, 0)}</td><td class="n">${fmt(x.k['หมี่'].rice, 0)}</td>
+        <td class="n">${fmt(x.k['ก๋วยเตี๋ยว'].noodle, 0)}</td><td class="n">${fmt(x.k['หมี่'].noodle, 0)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td>รวมปี</td><td class="n">${fmt(yt['ก๋วยเตี๋ยว'].rice, 0)}</td><td class="n">${fmt(yt['หมี่'].rice, 0)}</td><td class="n">${fmt(yt['ก๋วยเตี๋ยว'].noodle, 0)}</td><td class="n">${fmt(yt['หมี่'].noodle, 0)}</td></tr></tfoot></table></div>
+      <p class="sub" style="margin:8px 0 0">หน่วย กก.</p></div>
+  </div>`;
+}
 function soDashHTML() {
   const open = DB.so.filter(s => !SO_CLOSED.test(s.status || '')).sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999'));
   if (!open.length) return '';
@@ -1493,6 +1556,7 @@ function renderDash() {
       ${station('inkjet', fmt(m.ijNet, 0), 'ซอง', [['กล่อง', fmt(m.ijCartons, 0)], ['เส้นที่ใช้', fmt(m.ijKg, 0) + ' กก.']])}
       ${station('pack', fmt(m.packed, 0), 'ซองแพ็คได้', [['สั่งแพ็ค', fmt(m.ordered, 0)], ['ถุงเสีย', fmt(m.badBags, 0) + ' ซอง'], ['เศษเส้น', fmt(m.packScrap) + ' กก.'], ['Yield เฉลี่ย', m.yieldAvg ? fmt(m.yieldAvg, 1) + '%' : '–']])}
     </div>
+    ${kindDashHTML()}
     ${soDashHTML()}
     <div class="grid2">
       <div class="card"><h3>ข้าวที่ใช้และ %ของเสียนึ่ง+อบ รายวัน</h3><div class="chartbox"><canvas id="cDaily" aria-label="กราฟข้าวที่ใช้รายวัน"></canvas></div></div>
@@ -1660,6 +1724,8 @@ function exportExcel(ym) {
     'แพ็ค': pick('pack').flatMap(r => (r.items && r.items.length ? r.items : [{}]).map((it, i) => Object.assign({ 'วันที่': r.date, 'ลูกค้า': r.customer, 'PO': r.po, 'ลำดับ': i + 1 },
       Object.fromEntries(LINES.pack.items.fields.map(f => [f[1], f[0] === 'prodLot' ? ((packItemLots(r)[i] || {}).lot || '') : (it[f[0]] ?? '')])), i ? {} : { 'เศษเส้น': r.scrapKg, 'ถุงเสีย': r.badBags, 'ชนิดเส้น': r.noodleType, 'ขนาดเส้น': r.size, 'Yield %': (packYield(r) || {}).v ?? r.yield, 'หมายเหตุ': r.note || '' }))),
   };
+  sheets['ก๋วยเตี๋ยว-หมี่'] = (ym ? [ym] : TH_M.map((n, i) => MONTH.slice(0, 4) + '-' + String(i + 1).padStart(2, '0'))).flatMap(m => { const k = kindStats(m);
+    return ['ก๋วยเตี๋ยว', 'หมี่', 'ผสม'].filter(x => k[x].rice || k[x].noodle).map(x => ({ 'เดือน': monthName(m), 'ประเภท': x, 'วันนึ่ง': k[x].days, 'หม้อ': +k[x].pots.toFixed(2), 'ข้าวที่ใช้ (กก.)': +k[x].rice.toFixed(1), 'เส้นที่ได้ (กก.)': +k[x].noodle.toFixed(1) })); });
   if (!ym) {
     sheets['สรุปรายเดือน'] = TH_M.map((n, i) => { const k = MONTH.slice(0, 4) + '-' + String(i + 1).padStart(2, '0'), s = monthStats(k);
       return { 'เดือน': TH_MF[i] + ' ' + k.slice(0, 4), 'วันนึ่ง': s.st.length, 'หม้อ': s.pots, 'ข้าว (กก.)': s.rice, 'ของเสียนึ่ง+อบ (กก.)': s.sw + s.dw, '%ของเสีย': s.rice ? (s.sw + s.dw) / s.rice * 100 : '',
