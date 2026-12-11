@@ -557,8 +557,9 @@ legend{font-weight:600;font-size:14px;color:var(--muted);margin-bottom:6px;paddi
 
 <script>
 'use strict';
-const VERSION = 'v3.2.1';
+const VERSION = 'v3.3';
 const CHANGELOG = [
+  ['v3.3', '11 ธ.ค. 2026', 'อ่านใบ SO จาก PDF/รูปได้ในเบราว์เซอร์เลย ไม่ต้องรอ Apps Script: PDF อ่านตัวหนังสือตรง, รูป/สแกนใช้ OCR ไทย (ใช้ OCR ของ Google ถ้าพร้อม)'],
   ['v3.2.1', '10 ธ.ค. 2026', 'แก้คิวติด "Cannot read properties of undefined (reading tab)" เมื่อ Code.gs ยังเป็นเวอร์ชันเก่า — พักรายการ SO ไว้ ส่งรายการอื่นต่อได้'],
   ['v3.2', '10 ธ.ค. 2026', 'แนบใบ SO เป็น PDF/รูป แล้วอ่านรายละเอียดมากรอกฟอร์มให้อัตโนมัติ (OCR ของ Google)'],
   ['v3.1', '10 ธ.ค. 2026', 'หมี่ 130 กก. ข้าวต่อหม้อ (เดิม 180)'],
@@ -866,68 +867,97 @@ function renderSO() {
 
 /* parseSOText(text) — อ่านข้อความจาก OCR/PDF ของใบสั่งขาย FM-SA-SO-01 → { fields, items, notes, totals, found } */
 function parseSOText(text) {
-  const norm = s => String(s || '').normalize('NFC').replace(/ํา/g, 'ำ').replace(/\*/g, '').replace(/[  ]+/g, ' ').trim();
-  const lines = String(text || '').split(/\r?\n|\t/).map(norm).filter(Boolean);
+  const PUA = { 0xF700: 0x0E10, 0xF701: 0x0E34, 0xF702: 0x0E35, 0xF703: 0x0E36, 0xF704: 0x0E37, 0xF705: 0x0E48, 0xF706: 0x0E49, 0xF707: 0x0E4A, 0xF708: 0x0E4B, 0xF709: 0x0E4C,
+    0xF70A: 0x0E48, 0xF70B: 0x0E49, 0xF70C: 0x0E4A, 0xF70D: 0x0E4B, 0xF70E: 0x0E4C, 0xF70F: 0x0E0D, 0xF710: 0x0E31, 0xF711: 0x0E4D, 0xF712: 0x0E47, 0xF713: 0x0E48, 0xF714: 0x0E49,
+    0xF715: 0x0E4A, 0xF716: 0x0E4B, 0xF717: 0x0E4C, 0xF718: 0x0E38, 0xF719: 0x0E39, 0xF71A: 0x0E3A }; // ตัวไทยแบบพิเศษใน PDF (วรรณยุกต์/สระ) → ตัวปกติ
+  const norm = s => String(s || '').replace(/[\uF700-\uF71A]/g, c => String.fromCharCode(PUA[c.charCodeAt(0)] || 0)).normalize('NFC').replace(/ํา/g, 'ำ').replace(/\*/g, '').replace(/[  ]+/g, ' ').trim();
+  const lines = String(text || '').replace(/ {3,}/g, '\t').split(/\r?\n|\t/).map(norm).filter(Boolean); // ช่องว่างยาว = คนละช่องตาราง
   const LABELS = /^(ชื่อลูกค้า|แบรนด์|กำหนดส่ง|มาตรฐาน|ติดต่อ|ขนาดตู้|PO\.?|Note|ใบสั่งผลิต|ใบสั่งขาย|วันที่ได้รับ ?PO\.?|วันที่ ?Co[nm]+firm.*|No|รายการ|ขนาดบรรจุ|กล่องนอก.*|กล่องใน|ซอง|สติกเกอร์|เส้น ?\(kg\)|นึ่งข้าว.*|จำนวนหม้อ|ส่วนประกอบ.*|จำนวน\/บรรจุภัณฑ์|รวม|Date.*|FM-SA-.*|Foodle|Noodle)\s*:?$/i;
   const num = s => { const m = String(s).replace(/,/g, '').match(/^-?\d+(?:\.\d+)?$/); return m ? +m[0] : null; };
   const out = { fields: {}, items: [], notes: [], totals: null, found: [] };
+  /* หากล่องนอกจากตัวเลขในแถว: หา x ที่มี x·n อยู่ด้วย, หรือย้อนจากซอง (÷n) / เส้น (÷น้ำหนัก) / ข้าว (÷1.15) */
+  const resolveOuter = (vals, pack) => {
+    const pm2 = String(pack).match(/(\d+(?:\.\d+)?)\s*x\s*(\d+(?:\.\d+)?)\s*(kg|g)/); if (!vals.length) return null;
+    if (!pm2) return vals[0];
+    const n = +pm2[1], g = +pm2[2] * (pm2[3] === 'kg' ? 1000 : 1), has = (v, tol) => vals.some(x => Math.abs(x - v) <= Math.max(1, v * (tol || 0.003)));
+    const whole = v => Math.abs(v - Math.round(v)) < 0.02 ? Math.round(v) : null;
+    for (const x of vals) if (x >= 1 && Number.isInteger(x) && has(x * n)) return x;               // กล่อง + ซอง
+    for (const s of vals) if (has(s * g / 1000) && whole(s / n)) return whole(s / n);             // ซอง + เส้น
+    for (const k of vals) if (has(k * 1.15, 0.005) && whole(k * 1000 / g / n)) return whole(k * 1000 / g / n); // เส้น + ข้าว
+    return vals[0];
+  };
+  const normPack = s => { const m = String(s).match(/(\d+(?:\.\d+)?)\s*(kg|กก)?\s*[x×X*%]{1,2}\s*(\d+(?:\.\d+)?)\s*(kg|กก)?/i); if (!m) return s.trim();
+    const a = +m[1], b = +m[3]; /* "20 %* 400" ก็นับเป็น x */ if (m[2]) return b + ' x ' + a + ' kg'; if (m[4]) return a + ' x ' + b + ' kg';
+    return (a <= b ? a + ' x ' + b : b + ' x ' + a) + ' g'; };
   const F = out.fields;
   const isoDate = s => { const m = String(s).match(/(\d{1,2})\s*\/+\s*(\d{1,2})\s*\/+\s*(\d{4})/); if (!m) return ''; let y = +m[3]; if (y > 2500) y -= 543; return y + '-' + String(+m[2]).padStart(2, '0') + '-' + String(+m[1]).padStart(2, '0'); };
   // ค่าที่อยู่บรรทัดเดียวกับหัวข้อ หรือบรรทัดถัดไปที่ไม่ใช่หัวข้อ
   const after = (re, nextOk) => {
     for (let i = 0; i < lines.length; i++) {
       const m = lines[i].match(re); if (!m) continue;
-      const v = (m[1] || '').replace(/^[:.\s]+/, '').trim();
+      const v = (m[1] || '').replace(/^[:.|\s]+/, '').replace(/[|\s]+$/, '').trim();
       if (v) return v;
-      if (nextOk) { const n = lines[i + 1]; if (n && !LABELS.test(n) && !/ใบสั่ง|Sale Order|FM-SA|^Foodle|^Noodle/i.test(n) && nextOk(n)) return n; }
+      if (nextOk) { const n = (lines[i + 1] || '').replace(/^[|\s]+|[|\s]+$/g, ''); if (n && !LABELS.test(n) && !/ใบสั่ง|Sale Order|FM-SA|^Foodle|^Noodle|^(ชื่อลูกค้า|แบรนด์|กำหนดส่ง|มาตรฐาน|ติดต่อ|ขนาดตู้|PO\.?\s*(:|$)|Note|วันที่)/i.test(n) && nextOk(n)) return n; }
     }
     return '';
   };
-  F.dueText = after(/^กำหนดส่ง\s*:?\s*(.*)$/);
-  F.contact = after(/^ติดต่อ\s*:?\s*(.*)$/);
-  F.container = after(/^ขนาดตู้\s*:?\s*(.*)$/);
+  F.dueText = after(/กำหนดส่ง\s*:?\s*([^|]*?)\s*(?:\||$)/);
+  F.contact = after(/ติดต่อ\s*:?\s*([^|]*?)\s*(?:\||ขนาดตู้|$)/);
+  F.container = after(/ขนาดตู้\s*:?\s*([^|]*?)\s*(?:\||วันที่|$)/);
   F.standard = after(/^มาตรฐาน\s*:?\s*(.*)$/, n => /organic|conventional|usda|eu\b|jas|halal|gmp|ไม่มี|ทั่วไป/i.test(n));
   F.customer = after(/^ชื่อลูกค้า\s*:?\s*(.*)$/, n => !/^\d/.test(n) && n.length <= 80);
   F.brand = after(/^แบรนด์\s*:?\s*(.*)$/, n => !/^\d/.test(n) && n.length <= 60);
-  F.po = after(/^PO\.?\s*[:#]?\s*(.*)$/i, n => /\d/.test(n) && n.length <= 40 && !/\/\d{4}/.test(n));
+  F.po = after(/^PO\.?(?:\s*[:#]\s*|\s+|$)(.*)$/i, n => /\d/.test(n) && n.length <= 40 && !/\/\d{4}/.test(n) && !/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(n));
   F.note = after(/^Note\s*:?\s*(.*)$/i);
-  let so = after(/^ใบสั่งผลิต\s*:?\s*(.*)$/, n => /^[A-Z0-9][A-Z0-9-]{6,}$/i.test(n));
+  let so = after(/^ใบสั่งผลิต\s*:?\s*(.*)$/, n => /^[A-Z0-9][A-Z0-9-]{6,}$/i.test(n) && /\d{3}/.test(n));
   if (!so) { const c = lines.find(l => /^[A-Z][A-Z0-9]{5,12}-\d{2}$/i.test(l) && !/^FM/i.test(l)); if (c) so = c; }
   F.soNo = so;
   if (/กำหนดส่ง/.test(lines.join(' '))) { const d = isoDate(F.dueText); if (d) F.dueDate = d; }
   // วันที่: ข้ามวันที่ของแบบฟอร์ม (Date : ...)
-  const dates = lines.filter(l => !/^Date\b/i.test(l) && !/กำหนดส่ง/.test(l)).map(l => isoDate(l)).filter(Boolean);
+  const dates = lines.filter(l => !/Date\s*:/i.test(l) && !/กำหนดส่ง/.test(l)).map(l => isoDate(l)).filter(Boolean);
   if (dates[0]) F.date = dates[0];
   if (dates[1]) F.confirmDate = dates[1];
   if (F.po && /^\d{1,2}\/\d/.test(F.po)) F.po = '';
 
   // รายการสินค้า: หาบรรทัดขนาดบรรจุ เช่น "12 x 220 g"
-  const PACK = /^(\d+\s*[x×X*]\s*\d+(?:\.\d+)?\s*(?:g|gm|gr|kg|กรัม|กก)\.?|\d+(?:\.\d+)?\s*(?:g|kg|กรัม)\s*[x×X*]\s*\d+)\b/i;
+  const PACK = /(\d{1,3}\s*[x×X*%]{1,2}\s*\d{2,4}(?:\.\d+)?\s*(?:g|gm|gr|kg|กรัม|กก|ก|ฮู|9)?\.?(?=\s|$|\|)|\d{2,4}(?:\.\d+)?\s*(?:g|kg|กรัม)\s*[x×X*]\s*\d{1,3})/i;
   let lastItemEnd = -1, totalIdx = lines.findIndex(l => /^รวม(?=\s|$)/.test(l));
   for (let i = 0; i < lines.length; i++) {
     const pm = lines[i].match(PACK); if (!pm) continue;
     // ชื่อสินค้า: ข้อความก่อนขนาดบรรจุในบรรทัดเดียวกัน หรือบรรทัดก่อนหน้า
-    let product = lines[i].slice(0, pm.index).trim(), rest = lines[i].slice(pm.index + pm[0].length).trim();
-    if (!product) { for (let k = i - 1; k > lastItemEnd && k >= i - 3; k--) { if (num(lines[k]) === null && !LABELS.test(lines[k])) { product = lines[k]; break; } } }
-    product = product.replace(/^\d{1,2}[.)]?\s+/, '').trim();
+    let product = lines[i].slice(0, pm.index).replace(/^[\s|!\[\]\d.)]*/, '').replace(/[\s|]+$/, '').trim(), rest = lines[i].slice(pm.index + pm[0].length).trim();
+    if (!product) { for (let k = i - 1; k > lastItemEnd && k >= i - 3; k--) { const c = lines[k].replace(/^[\s|!\[\]\d.)]*/, '').replace(/[\s|]+$/, ''); if (c && num(c) === null && !LABELS.test(c)) { product = c; break; } } }
+    product = product.replace(/^[\s|!\[\]]*\d{0,2}[.)|\]]*\s*[|\[]?\s*/, '').replace(/[\s|]+$/, '').trim();
+    if ((product.match(/\(/g) || []).length > (product.match(/\)/g) || []).length) { // ชื่อสินค้าขึ้นบรรทัดใหม่ในช่องตาราง
+      for (let k = i + 1; k <= i + 14 && k < lines.length && !PACK.test(lines[k]); k++) { const m2 = lines[k].match(/^([^\d\t]{0,12}\))/); if (m2) { product += ' ' + m2[1].trim(); break; } }
+    }
     // ตัวเลขถัดไปจนถึงรายการถัดไป/รวม/ข้อความยาว
     const nums = []; let riceType = '';
     const take = s => s.split(/\s+/).forEach(tok => { const v = num(tok); if (v !== null) nums.push(v); else if (tok === '-' || tok === '–') nums.push(null); else if (/ข้าว|ขาว|กล้อง|ดำ|แดง|\+/.test(tok) && tok.length <= 14) riceType = riceType || tok; });
     if (rest) take(rest);
     let j = i + 1;
     for (; j < lines.length; j++) {
-      const l = lines[j];
+      const l = lines[j].replace(/[|\[\]!]/g, ' ').replace(/\s+/g, ' ').trim();
       if (PACK.test(l) || /^รวม(?=\s|$)/.test(l)) break;
+      if (!l || (l.length <= 3 && !/\d/.test(l))) continue; // เศษจาก OCR เช่น "Ee" หรือเส้นตาราง
       if (/^\d{1,2}$/.test(l) && j + 1 < lines.length && !PACK.test(lines[j + 1]) && num(lines[j + 1]) === null) break; // เลขลำดับรายการถัดไป
       if (/^\d{1,2}\s+\D/.test(l) && !/^\d+(\.\d+)?\s+(ข้าว|ขาว|กล้อง|ดำ|แดง)/.test(l)) break; // "2 Organic ..."
-      const tokens = l.split(/\s+/);
-      if (tokens.every(t => num(t) !== null || t === '-' || /ข้าว|ขาว|กล้อง|ดำ|แดง|\+/.test(t))) { take(l); continue; }
+      const isType = t => /ข้าว|ขาว|กล้อง|ดำ|แดง|\+/.test(t);
+      const tokens = l.split(/\s+/).filter(t => num(t) !== null || t === '-' || isType(t) || t.length > 3); // ตัดเศษ OCR สั้น ๆ
+      if (tokens.length && tokens.every(t => num(t) !== null || t === '-' || isType(t))) { take(tokens.join(' ')); continue; }
       break;
     }
     lastItemEnd = j - 1;
     const vals = nums.filter(v => v !== null);
-    const outer = nums[0] != null ? nums[0] : null;
-    out.items.push({ product, packSize: pm[0].replace(/\s+/g, ' ').replace(/\s*[x×X*]\s*/, ' x ').trim(), outerBox: outer, raw: vals, riceType });
+    let pack = normPack(pm[0]);
+    // OCR อ่าน "220g" เป็น "2209": ถ้าน้ำหนัก/10 เข้ากับตัวเลขในแถว (ซอง × น้ำหนัก = เส้น) ใช้ค่านั้น
+    const pk = pack.match(/^(\d+) x (\d+(?:\.\d+)?) g$/);
+    if (pk && +pk[2] >= 1000) {
+      const n = +pk[1], g10 = Math.floor(+pk[2] / 10), ok = g => vals.some(s => vals.some(k => Math.abs(k - s * g / 1000) <= Math.max(1, k * 0.003)));
+      if (!ok(+pk[2]) && ok(g10)) pack = n + ' x ' + g10 + ' g';
+    }
+    const outer = resolveOuter(vals, pack);
+    out.items.push({ product, packSize: pack, outerBox: outer, raw: vals, riceType });
   }
   // หมายเหตุ: ประโยคยาวหลังรายการสุดท้ายถึง "รวม"
   const endN = totalIdx > 0 ? totalIdx : lines.length;
@@ -952,7 +982,7 @@ function riceTypeFrom(parsed, product) {
   return /^ข้าว/.test(parsed || '') ? parsed : '';
 }
 /* เอาผลอ่านไฟล์มากรอกฟอร์ม SO: ช่องหัวกรอกเฉพาะที่ว่าง, รายการแทนที่ (ถามก่อนถ้ามีอยู่แล้ว) */
-function applySOParse(res, fileName) {
+function applySOParse(res, fileName, how, extra) {
   const cur = readForm(); cur.items = readItems().filter(it => Object.values(it).some(v => v !== ''));
   const filled = [], warn = [];
   Object.entries(res.fields).forEach(([k, v]) => { if (v && !cur[k] && k !== 'date' || (k === 'date' && v && (!FORM.rec.id && cur.date === today()))) { if (v) { cur[k] = v; filled.push(k); } } });
@@ -982,19 +1012,136 @@ function applySOParse(res, fileName) {
   }
   updCalc();
   const missing = ['soNo', 'customer', 'po'].filter(k => !$('#f_' + k).value).map(k => ({ soNo: 'เลข SO', customer: 'ชื่อลูกค้า', po: 'PO' })[k]);
-  const msg = `อ่านจาก ${fileName}: กรอก ${filled.length} ช่อง${itemsSet ? ' + ' + res.items.length + ' รายการสินค้า' : ''} — ช่องสีเหลืองคือที่อ่านได้ ตรวจทานก่อนบันทึก`
-    + (missing.length ? ` · ยังไม่ได้: ${missing.join(', ')}` : '') + (warn.length ? ' · ⚠ ' + warn.join(' · ') : '');
+  const msg = `อ่านจาก ${fileName}${how ? ' (' + how + ')' : ''}: กรอก ${filled.length} ช่อง${itemsSet ? ' + ' + res.items.length + ' รายการสินค้า' : ''} — ช่องสีเหลืองคือที่อ่านได้ ตรวจทานก่อนบันทึก`
+    + (missing.length ? ` · ยังไม่ได้: ${missing.join(', ')}` : '') + (warn.length ? ' · ⚠ ' + warn.join(' · ') : '') + (extra || '');
   const m = $('#soUpMsg'); if (m) m.textContent = ' ' + msg;
   toast(filled.length || itemsSet ? 'กรอกรายละเอียดจากไฟล์แล้ว — ตรวจทานก่อนบันทึก' : 'อ่านไฟล์ได้ แต่ไม่พบรายละเอียดของใบ SO');
 }
-async function readSoFile(f) {
-  const msg = t => { const m = $('#soUpMsg'); if (m) m.textContent = ' ' + t; };
-  msg('กำลังอ่านรายละเอียดจาก ' + f.name + ' … (ประมาณ 5–15 วินาที)');
+/* ---------- อ่านไฟล์ในเบราว์เซอร์: PDF (pdf.js) / รูป (Tesseract OCR ไทย+อังกฤษ) ---------- */
+const LIBS = {
+  pdf: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js',
+  pdfWorker: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js',
+  tess: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'
+};
+function loadScript(src) {
+  return new Promise((res, rej) => {
+    if (document.querySelector('script[data-lib="' + src + '"]')) return res();
+    const s = document.createElement('script'); s.src = src; s.dataset.lib = src;
+    s.onload = res; s.onerror = () => { s.remove(); rej(new Error('โหลดตัวอ่านไฟล์ไม่ได้ — ต้องต่ออินเทอร์เน็ต')); };
+    document.head.appendChild(s);
+  });
+}
+const soMsg = t => { const m = $('#soUpMsg'); if (m) m.textContent = ' ' + t; };
+async function pdfDoc(file) {
+  await loadScript(LIBS.pdf);
+  pdfjsLib.GlobalWorkerOptions.workerSrc = LIBS.pdfWorker;
+  return pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+}
+/* ตัวหนังสือในไฟล์ PDF จัดเป็นบรรทัดตามแนวตั้ง ช่องว่างกว้าง = แท็บ (คนละช่องตาราง) */
+async function pdfText(pdf) {
+  const out = [];
+  for (let p = 1; p <= Math.min(pdf.numPages, 3); p++) {
+    const tc = await (await pdf.getPage(p)).getTextContent();
+    const its = tc.items.filter(i => i.str && i.str.trim()).map(i => ({ x: i.transform[4], y: i.transform[5], w: i.width, s: i.str, h: Math.abs(i.transform[3]) || 8 }))
+      .sort((a, b) => b.y - a.y || a.x - b.x);
+    const rows = [];
+    its.forEach(i => { const r = rows.find(r => Math.abs(r.y - i.y) < Math.max(2.5, i.h * 0.35)); if (r) r.c.push(i); else rows.push({ y: i.y, c: [i] }); });
+    rows.sort((a, b) => b.y - a.y).forEach(r => {
+      let line = '', end = null;
+      r.c.sort((a, b) => a.x - b.x).forEach(c => { if (end !== null) { const gap = c.x - end; line += gap > c.h * 0.9 ? '\t' : gap > c.h * 0.15 ? ' ' : ''; } line += c.s; end = c.x + c.w; });
+      out.push(line);
+    });
+  }
+  return out.join('\n');
+}
+/* ขยายรูป + ขาวดำ ให้ OCR อ่านตัวไทยได้ดีขึ้น */
+function prepCanvas(src, w0, h0) {
+  const scale = Math.max(1, Math.min(3, 2600 / w0));
+  const c = document.createElement('canvas'); c.width = Math.round(w0 * scale); c.height = Math.round(h0 * scale);
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, c.width, c.height);
+  const d = g.getImageData(0, 0, c.width, c.height), a = d.data;
+  for (let i = 0; i < a.length; i += 4) { const v = (a[i] * 0.299 + a[i + 1] * 0.587 + a[i + 2] * 0.114) > 170 ? 255 : 0; a[i] = a[i + 1] = a[i + 2] = v; }
+  g.putImageData(d, 0, 0); return c;
+}
+let TESS = null;
+async function ocrCanvases(canvases) {
+  await loadScript(LIBS.tess);
+  if (!TESS) {
+    soMsg('กำลังเตรียมตัวอ่านภาษาไทย (ครั้งแรกโหลดประมาณ 7 MB ครั้งต่อไปเร็วขึ้น) …');
+    TESS = await Tesseract.createWorker(['tha', 'eng'], 1, { logger: m => { if (m.status === 'recognizing text') soMsg('กำลังอ่านตัวหนังสือในรูป … ' + Math.round(m.progress * 100) + '%'); } });
+    await TESS.setParameters({ preserve_interword_spaces: '1', tessedit_pageseg_mode: '4' });
+  }
+  let text = '';
+  for (const c of canvases) text += (await TESS.recognize(c)).data.text + '\n';
+  return text;
+}
+async function imageCanvas(file) {
+  const url = URL.createObjectURL(file);
   try {
-    const j = await api(null, { action: 'extract', id: f.id });
-    applySOParse(parseSOText(j.text || ''), f.name);
-  } catch (e) {
-    msg(/ไม่รู้จักคำสั่ง/.test(e.message) ? 'อ่านไฟล์อัตโนมัติต้องใช้ Code.gs เวอร์ชันใหม่ — อัปเดต Code.gs แล้ว Deploy New version' : 'อ่านไฟล์ไม่สำเร็จ: ' + e.message);
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('เปิดรูปนี้ไม่ได้ (ลองบันทึกเป็น JPG/PNG)')); i.src = url; });
+    return prepCanvas(img, img.naturalWidth, img.naturalHeight);
+  } finally { URL.revokeObjectURL(url); }
+}
+async function pdfCanvases(pdf) {
+  const list = [];
+  for (let p = 1; p <= Math.min(pdf.numPages, 2); p++) {
+    const page = await pdf.getPage(p), vp = page.getViewport({ scale: 3 });
+    const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+    await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+    list.push(prepCanvas(c, c.width, c.height));
+  }
+  return list;
+}
+const goodText = t => (t || '').replace(/\s/g, '').length > 60 && /\d/.test(t) && /[ก-๙]|Organic|Noodle|Rice/i.test(t);
+const isPdf = f => /pdf/i.test(f.type || '') || /\.pdf$/i.test(f.name || '');
+const isImg = f => /^image\//i.test(f.type || '') || /\.(png|jpe?g|webp|gif|bmp)$/i.test(f.name || '');
+/* อ่านข้อความจากไฟล์: PDF มีตัวหนังสือ → อ่านตรง; รูป/สแกน → OCR ของ Google (ถ้า Apps Script พร้อม) ไม่งั้น OCR ในเบราว์เซอร์ */
+async function fileText(file, uploaded) {
+  let pdf = null;
+  if (isPdf(file)) {
+    soMsg('กำลังอ่าน PDF …');
+    pdf = await pdfDoc(file);
+    const t = await pdfText(pdf);
+    if (goodText(t) && parseSOText(t).items.length) return { text: t, how: 'ตัวหนังสือใน PDF' };
+  }
+  if (uploaded && uploaded.id) {
+    try { soMsg('กำลังอ่านด้วย OCR ของ Google …'); const j = await api(null, { action: 'extract', id: uploaded.id }); if (goodText(j.text)) return { text: j.text, how: 'OCR ของ Google' }; } catch (e) {}
+  }
+  const canvases = pdf ? await pdfCanvases(pdf) : [await imageCanvas(file)];
+  return { text: await ocrCanvases(canvases), how: 'OCR ในเบราว์เซอร์' };
+}
+async function readSoFile(f) { // ไฟล์ที่แนบไว้แล้ว (อยู่ใน Drive) — อ่านด้วย OCR ของ Google
+  soMsg('กำลังอ่านรายละเอียดจาก ' + f.name + ' …');
+  try { const j = await api(null, { action: 'extract', id: f.id }); applySOParse(parseSOText(j.text || ''), f.name, 'OCR ของ Google'); }
+  catch (e) { soMsg(/ไม่รู้จักคำสั่ง/.test(e.message) ? 'อ่านไฟล์ที่แนบไว้แล้วต้องใช้ Apps Script เวอร์ชันใหม่ — หรือกด "+ แนบไฟล์" แล้วเลือกไฟล์เดิมอีกครั้งเพื่ออ่านในเครื่อง' : 'อ่านไฟล์ไม่สำเร็จ: ' + e.message); }
+}
+function upReason(e) {
+  const m = String(e && e.message || e);
+  if (/ไม่รู้จักคำสั่ง/.test(m)) return 'Apps Script ยังเป็นเวอร์ชันเก่า';
+  if (/DriveApp|drive|อนุญาต|permission|authoriz/i.test(m)) return 'Apps Script ยังไม่ได้รับสิทธิ์ Google Drive';
+  return m;
+}
+async function uploadSoFiles(files) {
+  for (const f of files) {
+    if (f.size > 15 * 1024 * 1024) { toast(f.name + ' ใหญ่เกิน 15 MB'); continue; }
+    const readable = isPdf(f) || isImg(f);
+    // 1) เก็บไฟล์ใน Google Drive (ถ้าทำได้) — ไม่ต้องรอให้สำเร็จก็อ่านรายละเอียดได้
+    let up = null, upErr = '';
+    if (syncOn()) {
+      soMsg('กำลังอัปโหลด ' + f.name + ' …');
+      try {
+        const cur = readForm();
+        const data = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1] || ''); fr.onerror = () => rej(new Error('อ่านไฟล์ไม่ได้')); fr.readAsDataURL(f); });
+        up = (await api(null, { action: 'upload', name: f.name, mime: f.type, data, prefix: cur.soNo || cur.po || '' })).file;
+        FORM.rec.files = (FORM.rec.files || []).concat([up]); drawSoFiles();
+      } catch (e) { upErr = upReason(e); }
+    } else upErr = 'ยังไม่ได้เชื่อม Google Sheets';
+    const keep = up ? '' : ' · ⚠ ไฟล์ยังไม่ได้เก็บใน Drive (' + upErr + ')';
+    // 2) อ่านรายละเอียดมากรอกฟอร์ม
+    if (readable) {
+      try { const r = await fileText(f, up); applySOParse(parseSOText(r.text), f.name, r.how, keep); }
+      catch (e) { soMsg('อ่าน ' + f.name + ' ไม่สำเร็จ: ' + e.message + keep); }
+    } else soMsg(up ? 'แนบ ' + f.name + ' แล้ว — กดบันทึกเพื่อเก็บ' : 'แนบ ' + f.name + ' ไม่สำเร็จ: ' + upErr);
   }
 }
 
@@ -1026,27 +1173,6 @@ function drawSoFiles() {
   fs.querySelectorAll('[data-readfile]').forEach(b => b.onclick = () => readSoFile(FORM.rec.files[+b.dataset.readfile]));
   fs.querySelectorAll('[data-rmfile]').forEach(b => b.onclick = () => { if (!confirm('เอาไฟล์นี้ออกจาก SO? (ไฟล์ยังอยู่ใน Google Drive)')) return; FORM.rec.files.splice(+b.dataset.rmfile, 1); drawSoFiles(); updCalc(); });
   $('#soFileIn').onchange = e => uploadSoFiles([...e.target.files]);
-}
-async function uploadSoFiles(files) {
-  const msg = t => { const m = $('#soUpMsg'); if (m) m.textContent = ' ' + t; };
-  if (!syncOn()) { toast('ต้องเชื่อม Google Sheets ก่อนจึงจะแนบไฟล์ได้'); return; }
-  const cur = readForm();
-  for (const f of files) {
-    if (f.size > 15 * 1024 * 1024) { toast(f.name + ' ใหญ่เกิน 15 MB'); continue; }
-    msg('กำลังอัปโหลด ' + f.name + ' …');
-    try {
-      const data = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1] || ''); fr.onerror = () => rej(new Error('อ่านไฟล์ไม่ได้')); fr.readAsDataURL(f); });
-      const j = await api(null, { action: 'upload', name: f.name, mime: f.type, data, prefix: cur.soNo || cur.po || '' });
-      FORM.rec.files = (FORM.rec.files || []).concat([j.file]);
-      // เก็บค่าที่พิมพ์ไว้ แล้ววาดส่วนไฟล์ใหม่
-      drawSoFiles(); toast('แนบ ' + f.name + ' แล้ว — กดบันทึกเพื่อเก็บ');
-      if (canRead(j.file)) await readSoFile(j.file);
-    } catch (e) {
-      const old = /ไม่รู้จักคำสั่ง/.test(e.message);
-      msg(old ? 'Code.gs ยังเป็นเวอร์ชันเก่า — อัปเดต Code.gs แล้ว Deploy New version ก่อน' : 'อัปโหลดไม่สำเร็จ: ' + e.message);
-      toast('อัปโหลด ' + f.name + ' ไม่สำเร็จ'); return;
-    }
-  }
 }
 
 
