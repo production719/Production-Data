@@ -558,8 +558,9 @@ legend{font-weight:600;font-size:14px;color:var(--muted);margin-bottom:6px;paddi
 
 <script>
 'use strict';
-const VERSION = 'v3.5';
+const VERSION = 'v3.6';
 const CHANGELOG = [
+  ['v3.6', '18 ธ.ค. 2026', 'ไลน์นึ่ง: เพิ่มอุณหภูมิหัวนึ่ง/ท้ายนึ่ง (ต่ำสุด–สูงสุดที่วัดได้ °C) และการเบี่ยงเบน จุด CCP 1B (ครั้ง) ในฟอร์ม ตาราง และ Excel (อัปเดต Code.gs v3.3 เพื่อเก็บลงชีต)'],
   ['v3.5', '11 ธ.ค. 2026', 'ภาพรวม: แยกก๋วยเตี๋ยว/หมี่ — ข้าวที่ใช้ หม้อ และน้ำหนักเส้นที่ได้ ทั้งเดือนและรายเดือนทั้งปี (ส่งออก Excel ได้)'],
   ['v3.4', '11 ธ.ค. 2026', 'ไลน์ตัดดึงน้ำหนักข้าวที่นึ่งของ Lot จากไลน์นึ่ง (รวมทุกบันทึกนึ่งวันนั้น แยกตาม PO/ลูกค้า) แสดงในฟอร์ม ตาราง และส่งออก Excel; เลือก Lot แล้วเติมลูกค้า/PO/ชนิดเส้นให้'],
   ['v3.3', '11 ธ.ค. 2026', 'อ่านใบ SO จาก PDF/รูปได้ในเบราว์เซอร์เลย ไม่ต้องรอ Apps Script: PDF อ่านตัวหนังสือตรง, รูป/สแกนใช้ OCR ไทย (ใช้ OCR ของ Google ถ้าพร้อม)'],
@@ -603,14 +604,18 @@ const LINES = {
                ['noodleType','ชนิดเส้น','text','type'],['size','ขนาดเส้น','text','size']]],
       ['ของเสียและพลังงาน', [['steamWaste','ของเสียนึ่ง','num','','','กก.'],['dryWaste','ของเสียอบ','num','','','กก.'],
                ['water','น้ำใช้','num','','','หน่วย'],['boiler','น้ำ Boiler','num','','','หน่วย']]],
+      ['อุณหภูมิ (CCP 1B)', [['tHeadMin','หัวนึ่ง ต่ำสุดที่วัดได้','num','','','°C'],['tHeadMax','หัวนึ่ง สูงสุดที่วัดได้','num','','','°C'],
+               ['tTailMin','ท้ายนึ่ง ต่ำสุดที่วัดได้','num','','','°C'],['tTailMax','ท้ายนึ่ง สูงสุดที่วัดได้','num','','','°C'],
+               ['ccpDev','การเบี่ยงเบน จุด CCP 1B','num','','','ครั้ง']]],
     ],
     calc: r => { const rice = N(r.riceKg), pots = N(r.pots), sw = N(r.steamWaste), dw = N(r.dryWaste);
-      return [['%ของเสียนึ่ง', pct(sw, rice)], ['%ของเสียอบ', pct(dw, rice)], ['ของเสียรวม', fmt(sw + dw) + ' กก.'],
-              ['%ของเสียรวม', pct(sw + dw, rice)], ['น้ำใช้/หม้อ', ratio(N(r.water), pots)], ['Boiler/หม้อ', ratio(N(r.boiler), pots)]]; },
+      return tempCalc(r).concat([['%ของเสียนึ่ง', pct(sw, rice)], ['%ของเสียอบ', pct(dw, rice)], ['ของเสียรวม', fmt(sw + dw) + ' กก.'],
+              ['%ของเสียรวม', pct(sw + dw, rice)], ['น้ำใช้/หม้อ', ratio(N(r.water), pots)], ['Boiler/หม้อ', ratio(N(r.boiler), pots)]]); },
     cols: [['date','วันที่','d'],['customer','ลูกค้า'],['po','PO'],['actual','ผลิตได้','w'],['pots','หม้อ','n'],['riceKg','ข้าว กก.','n'],['riceLot','Lot ข้าว','w'],
            ['noodleType','ชนิดเส้น'],['size','ขนาด'],['steamWaste','เสียนึ่ง','n'],['dryWaste','เสียอบ','n'],
-           [r => pctNum(N(r.steamWaste)+N(r.dryWaste), N(r.riceKg)),'%เสียรวม','p'],['water','น้ำ','n'],['boiler','Boiler','n'],['note','หมายเหตุ','w']],
-    sum: ['pots','riceKg','steamWaste','dryWaste','water','boiler'] },
+           [r => pctNum(N(r.steamWaste)+N(r.dryWaste), N(r.riceKg)),'%เสียรวม','p'],['water','น้ำ','n'],['boiler','Boiler','n'],
+           [r => tRange(r.tHeadMin, r.tHeadMax),'หัวนึ่ง °C','h'],[r => tRange(r.tTailMin, r.tTailMax),'ท้ายนึ่ง °C','h'],[r => ccpPill(r.ccpDev),'CCP 1B','h'],['note','หมายเหตุ','w']],
+    sum: ['pots','riceKg','steamWaste','dryWaste','water','boiler','ccpDev'] },
 
   press: { name: 'รีด', title: 'ไลน์รีด', desc: 'รีด/คลี่เส้น ขึ้นรถตาก และน้ำหนักของเสีย',
     groups: [
@@ -1234,8 +1239,30 @@ function render() {
 }
 
 /* ===================== หน้ารายการของแต่ละไลน์ ===================== */
+/* อุณหภูมิไลน์นึ่ง (CCP 1B) */
+const TEMP_KEYS = ['tHeadMin','tHeadMax','tTailMin','tTailMax','ccpDev'];
+const hasNum = v => v !== '' && v != null && isFinite(Number(v));
+function tRange(lo, hi) {
+  if (!hasNum(lo) && !hasNum(hi)) return '';
+  const t = (hasNum(lo) ? fmt(Number(lo), 1) : '?') + '–' + (hasNum(hi) ? fmt(Number(hi), 1) : '?');
+  return hasNum(lo) && hasNum(hi) && Number(lo) > Number(hi) ? `<span class="pill warn" title="ต่ำสุดมากกว่าสูงสุด">${t}</span>` : t;
+}
+function ccpPill(v) {
+  if (!hasNum(v)) return '';
+  return Number(v) > 0 ? `<span class="pill bad">${fmt(Number(v))} ครั้ง</span>` : '<span class="pill ok">0</span>';
+}
+function tempCalc(r) {
+  const o = [], rg = (lo, hi) => (hasNum(lo) ? fmt(Number(lo), 1) : '–') + ' ถึง ' + (hasNum(hi) ? fmt(Number(hi), 1) : '–') + ' °C';
+  if (hasNum(r.tHeadMin) || hasNum(r.tHeadMax)) o.push(['อุณหภูมิหัวนึ่ง', rg(r.tHeadMin, r.tHeadMax)]);
+  if (hasNum(r.tTailMin) || hasNum(r.tTailMax)) o.push(['อุณหภูมิท้ายนึ่ง', rg(r.tTailMin, r.tTailMax)]);
+  [['หัวนึ่ง', r.tHeadMin, r.tHeadMax], ['ท้ายนึ่ง', r.tTailMin, r.tTailMax]].forEach(([n, lo, hi]) => {
+    if (hasNum(lo) && hasNum(hi) && Number(lo) > Number(hi)) o.push(['⚠ ' + n, 'ต่ำสุดมากกว่าสูงสุด ตรวจตัวเลขอีกครั้ง']); });
+  if (hasNum(r.ccpDev)) o.push(['CCP 1B', Number(r.ccpDev) > 0 ? '⚠ เบี่ยงเบน ' + fmt(Number(r.ccpDev)) + ' ครั้ง' : 'ไม่มีการเบี่ยงเบน (0 ครั้ง)']);
+  return o;
+}
 function cellVal(r, c) { return typeof c[0] === 'function' ? c[0](r) : r[c[0]]; }
 function cellHTML(v, kind) {
+  if (kind === 'h') return v == null ? '' : String(v);
   if (kind === 'd') return esc(dmy(v));
   if (kind === 'n') return v === '' || v == null ? '' : (typeof v === 'number' ? fmt(v) : esc(v));
   if (kind === 'p') return v === '' ? '' : `<span class="pill ${v > 4 ? 'bad' : v > 2.5 ? 'warn' : 'ok'}">${fmt(v, 2)}%</span>`;
@@ -1761,6 +1788,20 @@ if (!SY.url || (DEFAULT_SHEETS_URL && SY.url !== DEFAULT_SHEETS_URL && !SY.custo
 let QUEUE = []; try { QUEUE = JSON.parse(localStorage.getItem(Q_KEY) || '[]'); } catch (e) {}
 let TRIED = { url: '', code: '' };
 let SERVER_OLD = false;
+let TEMP_OLD = false; // Code.gs ก่อน v3.3 ไม่มีคอลัมน์อุณหภูมิไลน์นึ่ง
+// ชีตยังไม่เก็บอุณหภูมิ (Code.gs เก่า) → เก็บค่าที่กรอกไว้ในเครื่องนี้ไว้ก่อน; เมื่อ Code.gs ใหม่แล้วส่งขึ้นชีตอีกครั้ง
+function keepTemps(oldSteam) {
+  const byId = {}; oldSteam.forEach(o => byId[o.id] = o);
+  let resend = 0;
+  DB.steam.forEach(r => {
+    const o = byId[r.id]; if (!o || (o.updatedAt || '') !== (r.updatedAt || '')) return;
+    const miss = TEMP_KEYS.filter(k => hasNum(o[k]) && !hasNum(r[k]));
+    if (!miss.length) return;
+    miss.forEach(k => r[k] = o[k]);
+    if (!TEMP_OLD && !QUEUE.some(q => q.line === 'steam' && q.record && q.record.id === r.id)) { QUEUE.push({ action: 'upsert', line: 'steam', record: r }); resend++; }
+  });
+  if (resend) { sySave(); setTimeout(flush, 50); }
+}
 let SST = { s: 'off', msg: '' }, FLUSHING = false, PULLING = false, LASTSIG = '';
 const syncOn = () => !!SY.url;
 const syncNote = () => syncOn() ? '\n\nข้อมูลใน Google Sheets จะถูกแทนที่ด้วยเช่นกัน (ทุกเครื่องจะเห็นข้อมูลชุดใหม่)' : '';
@@ -1835,7 +1876,9 @@ async function pull(force) {
       try { localStorage.setItem('plog2026.presync', JSON.stringify(DB)); } catch (e) {}
       mine = ALL_LINES.filter(k => j.data[k]).flatMap(k => DB[k].filter(r => r.createdAt && !(j.data[k] || []).some(x => x.id === r.id)).map(r => [k, r]));
     }
+    const oldSteam = DB.steam || [];
     ORDER.forEach(k => DB[k] = j.data[k] || []); DB.orders = j.data.orders || [];
+    TEMP_OLD = !(Number(j.ver) >= 3.3); keepTemps(oldSteam);
     if (j.data.so) { DB.so = normSO(j.data.so); if (SERVER_OLD) { SERVER_OLD = false; QUEUE.forEach(q => delete q.held); sySave(); setTimeout(flush, 50); } }
     else SERVER_OLD = true; // Code.gs เก่ายังไม่มีแท็บ SO — เก็บ SO ไว้ในเครื่องก่อน
     if (mine.length) { mine.forEach(([k, r]) => { DB[k].push(r); QUEUE.push({ action: 'upsert', line: k, record: r }); }); sySave(); setTimeout(flush, 50); toast('ส่งรายการที่บันทึกไว้ในเครื่องนี้ขึ้นชีต ' + mine.length + ' รายการ'); }
@@ -1851,7 +1894,7 @@ function syncStateHTML() {
   if (!SY.url) return '<span class="pill">ยังไม่เชื่อม</span> <span class="note">ข้อมูลเก็บเฉพาะในเครื่องนี้</span>' + err;
   const m = { ok: ['ok', 'เชื่อมแล้ว'], sending: ['warn', 'กำลังส่งข้อมูล'], offline: ['warn', 'ออฟไลน์'], error: ['bad', 'เชื่อมไม่ได้'], off: ['', 'กำลังเชื่อม…'] }[SST.s] || ['', ''];
   return `<span class="pill ${m[0]}">${m[1]}</span> ${SY.lastPull ? `<span class="note">ซิงก์ล่าสุด ${dmy(SY.lastPull.slice(0, 10))} ${hhmm(SY.lastPull)}</span>` : ''}
-    ${QUEUE.length ? ` <span class="note">· รอส่ง ${QUEUE.length} รายการ</span>` : ''}${SST.msg ? `<p class="note" style="color:var(--bad);margin:6px 0 0">${esc(SST.msg)}</p>` : ''}`;
+    ${QUEUE.length ? ` <span class="note">· รอส่ง ${QUEUE.length} รายการ</span>` : ''}${TEMP_OLD ? '<p class="note" style="color:var(--bad);margin:6px 0 0">Code.gs ยังไม่รองรับอุณหภูมิไลน์นึ่ง — อุณหภูมิที่กรอกจะเก็บไว้ในเครื่องนี้ก่อน อัปเดต Code.gs v3.3 แล้ว Deploy New version จึงจะขึ้นชีตและเห็นทุกเครื่อง</p>' : ''}${SST.msg ? `<p class="note" style="color:var(--bad);margin:6px 0 0">${esc(SST.msg)}</p>` : ''}`;
 }
 function syncCard() {
   return `<div class="card syncbox"><h3>เชื่อม Google Sheets</h3>
