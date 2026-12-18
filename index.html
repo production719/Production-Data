@@ -558,8 +558,9 @@ legend{font-weight:600;font-size:14px;color:var(--muted);margin-bottom:6px;paddi
 
 <script>
 'use strict';
-const VERSION = 'v3.9';
+const VERSION = 'v3.10';
 const CHANGELOG = [
+  ['v3.10', '18 ธ.ค. 2026', 'ไลน์ตัด: กรอกความชื้นช่องเดียว (ข้อกำหนดไม่เกิน 14%) — ต่ำสุด/สูงสุดคำนวณเฉพาะในภาพรวมรายเดือน (Code.gs v3.6)'],
   ['v3.9', '18 ธ.ค. 2026', 'ไลน์นึ่ง: กรอกอุณหภูมิหัวนึ่งและท้ายนึ่งอย่างละช่องเดียว — ต่ำสุด/สูงสุดคำนวณเฉพาะในภาพรวมรายเดือน (Code.gs v3.5)'],
   ['v3.8', '18 ธ.ค. 2026', 'ไลน์ตัด: เพิ่มความชื้นสูงสุด/ต่ำสุด (%) และการเบี่ยงเบน CCP 2B — ข้อกำหนดไม่เกิน 14% (เกินขึ้นสีแดง) · ภาพรวม: ความชื้นเส้นก๋วยเตี๋ยว/หมี่ ต่ำสุด–สูงสุดของเดือนและรายเดือนทั้งปี · Excel ชีต "ความชื้นเส้น" (อัปเดต Code.gs v3.4)'],
   ['v3.7', '18 ธ.ค. 2026', 'ภาพรวม: อุณหภูมิไลน์นึ่งของเดือน (หัวนึ่ง/ท้ายนึ่ง ต่ำสุด–สูงสุด พร้อมวันที่ + CCP 1B) และตารางรายเดือนทั้งปี · Excel มีชีต "อุณหภูมินึ่ง"'],
@@ -638,8 +639,7 @@ const LINES = {
                ['noodleType','ชนิดเส้น','text','type'],['size','ขนาดเส้นที่ตัด','text','size'],['cartColor','ป้ายรถตากสี','text','color'],['carts','จำนวนรถตากเส้น','num','','','คัน']]],
       ['เศษและผลผลิต', [['head','เศษหัว','num','','','กก.'],['tail','เศษหาง','num','','','กก.'],['floor','เศษพื้น','num','','','กก.'],
                ['outputKg','น้ำหนักเส้นที่ได้','text','','','กก. (หลายชนิดใส่ 943/87/330)']]],
-      ['ความชื้น (CCP 2B · ไม่เกิน 14%)', [['moistMax','ความชื้นสูงสุดที่วัดได้','num','','','%'],['moistMin','ความชื้นต่ำสุดที่วัดได้','num','','','%'],
-               ['ccp2bDev','การเบี่ยงเบน จุด CCP 2B','num','','','ครั้ง']]],
+      ['ความชื้น (CCP 2B · ไม่เกิน 14%)', [['moist','ความชื้น','num','','','% (ไม่เกิน 14)'],['ccp2bDev','การเบี่ยงเบน จุด CCP 2B','num','','','ครั้ง']]],
     ],
     calc: r => { const sc = N(r.head) + N(r.tail) + N(r.floor), out = N(r.outputKg), L = riceOfLot(r.lot, r);
       const b = [['เศษรวม', fmt(sc) + ' กก.'], ['%เศษ', pct(sc, sc + out)], ['เส้นที่ได้', fmt(out) + ' กก.']];
@@ -655,7 +655,7 @@ const LINES = {
            ['head','เศษหัว','n'],['tail','เศษหาง','n'],['floor','เศษพื้น','n'],['outputKg','เส้นที่ได้ กก.','n'],
            [r => { const L = riceOfLot(r.lot, r); return L ? L.rice : ''; },'ข้าวที่นึ่ง กก.','n'],
            [r => { const L = riceOfLot(r.lot, r); return L && L.rice && N(r.outputKg) ? N(r.outputKg) / L.rice * 100 : ''; },'ได้ ÷ ข้าว','y'],
-           [r => mRange(r.moistMin, r.moistMax),'ความชื้น %','h'],[r => ccpPill(r.ccp2bDev),'CCP 2B','h'],['note','หมายเหตุ','w']],
+           [r => hasNum(r.moist) ? mPill(r.moist) : '','ความชื้น %','h'],[r => ccpPill(r.ccp2bDev),'CCP 2B','h'],['note','หมายเหตุ','w']],
     sum: ['carts','head','tail','floor','outputKg','ccp2bDev'] },
 
   inkjet: { name: 'Inkjet', title: 'Inkjet', desc: 'พิมพ์วันผลิต/หมดอายุบนซองและกล่อง แยกตาม Lot',
@@ -729,8 +729,13 @@ function migTemp(r) {
     if (!ok(r[k]) && (ok(r[hi]) || ok(r[lo]))) r[k] = ok(r[hi]) ? Number(r[hi]) : Number(r[lo]);
     delete r[hi]; delete r[lo]; });
 }
+function migMoist(r) {
+  const ok = v => v !== '' && v != null && isFinite(Number(v));
+  if (!ok(r.moist) && (ok(r.moistMax) || ok(r.moistMin))) r.moist = ok(r.moistMax) ? Number(r.moistMax) : Number(r.moistMin);
+  delete r.moistMax; delete r.moistMin;
+}
 function load() {
-  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.steam) { const o = Object.assign(blankDB(), d); o.so = normSO(o.so); o.steam.forEach(migTemp); return o; } } catch (e) {}
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.steam) { const o = Object.assign(blankDB(), d); o.so = normSO(o.so); o.steam.forEach(migTemp); o.cut.forEach(migMoist); return o; } } catch (e) {}
   return blankDB();
 }
 function save() {
@@ -1268,18 +1273,15 @@ function tempCalc(r) {
 }
 /* ความชื้นไลน์ตัด (CCP 2B) — ข้อกำหนด ไม่เกิน 14% */
 const MOIST_LIMIT = 14;
-const MOIST_KEYS = ['moistMax','moistMin','ccp2bDev'];
+const MOIST_KEYS = ['moist','ccp2bDev'];
 const recKind = r => { const k = uniq(partKinds(typeParts(r.noodleType))); return !k.length ? 'ก๋วยเตี๋ยว' : k.length === 1 ? k[0] : 'ผสม'; };
 const mPill = v => Number(v) > MOIST_LIMIT ? `<span class="pill bad" title="เกิน ${MOIST_LIMIT}%">${fmt(Number(v), 2)}</span>` : fmt(Number(v), 2);
-function mRange(lo, hi) {
-  if (!hasNum(lo) && !hasNum(hi)) return '';
-  return (hasNum(lo) ? fmt(Number(lo), 2) : '?') + '–' + (hasNum(hi) ? mPill(hi) : '?');
-}
 function moistCalc(r) {
   const o = [];
-  if (hasNum(r.moistMax) || hasNum(r.moistMin)) o.push(['ความชื้น (' + recKind(r) + ')', (hasNum(r.moistMin) ? fmt(Number(r.moistMin), 2) : '–') + ' ถึง ' + (hasNum(r.moistMax) ? fmt(Number(r.moistMax), 2) : '–') + ' %']);
-  if (hasNum(r.moistMax)) o.push(['ข้อกำหนด ≤ ' + MOIST_LIMIT + '%', Number(r.moistMax) > MOIST_LIMIT ? '⚠ เกินข้อกำหนด ' + fmt(Number(r.moistMax) - MOIST_LIMIT, 2) + '%' : 'ผ่าน']);
-  if (hasNum(r.moistMin) && hasNum(r.moistMax) && Number(r.moistMin) > Number(r.moistMax)) o.push(['⚠ ความชื้น', 'ต่ำสุดมากกว่าสูงสุด ตรวจตัวเลขอีกครั้ง']);
+  if (hasNum(r.moist)) {
+    o.push(['ความชื้น (' + recKind(r) + ')', fmt(Number(r.moist), 2) + ' %']);
+    o.push(['ข้อกำหนด ≤ ' + MOIST_LIMIT + '%', Number(r.moist) > MOIST_LIMIT ? '⚠ เกินข้อกำหนด ' + fmt(Number(r.moist) - MOIST_LIMIT, 2) + '%' : 'ผ่าน']);
+  }
   if (hasNum(r.ccp2bDev)) o.push(['CCP 2B', Number(r.ccp2bDev) > 0 ? '⚠ เบี่ยงเบน ' + fmt(Number(r.ccp2bDev)) + ' ครั้ง' : 'ไม่มีการเบี่ยงเบน (0 ครั้ง)']);
   return o;
 }
@@ -1595,11 +1597,11 @@ function moistStats(ym) {
     const rs = recs.filter(r => recKind(r) === kind);
     const ext = (key, low) => rs.reduce((b, r) => { if (!hasNum(r[key])) return b; const v = Number(r[key]);
       if (!b || (low ? v < b.v : v > b.v)) return { v, dates: [r.date] }; if (v === b.v && b.dates.indexOf(r.date) < 0) b.dates.push(r.date); return b; }, null);
-    out[kind] = { n: rs.length, hi: ext('moistMax', false), lo: ext('moistMin', true),
-      over: rs.filter(r => Number(r.moistMax) > MOIST_LIMIT).map(r => r.date),
+    out[kind] = { n: rs.length, hi: ext('moist', false), lo: ext('moist', true), days: uniq(rs.map(r => r.date)).length,
+      over: rs.filter(r => Number(r.moist) > MOIST_LIMIT).map(r => r.date),
       ccp: rs.reduce((a, r) => a + (hasNum(r.ccp2bDev) ? Number(r.ccp2bDev) : 0), 0), devDays: rs.filter(r => Number(r.ccp2bDev) > 0).map(r => r.date) };
   });
-  out.n = recs.length; return out;
+  out.n = recs.length; out.days = uniq(recs.map(r => r.date)).length; return out;
 }
 function moistDashHTML() {
   const y = MONTH.slice(0, 4), t = moistStats(MONTH);
@@ -1615,7 +1617,7 @@ function moistDashHTML() {
         <td class="n">${x.over.length ? `<span class="pill bad">${x.over.length} วัน</span>` : '<span class="pill ok">0</span>'}</td><td class="n">${ccp(x.ccp, 1)}</td></tr>`
         : `<tr><td><b>${lab[k]}</b></td><td colspan="6" class="sub">ไม่มีการผลิต / ยังไม่กรอกความชื้น</td></tr>`; }).join('')}</tbody></table></div>
       ${kinds.some(k => t[k].over.length || t[k].devDays.length) ? `<p class="sub" style="margin:8px 0 0">${kinds.filter(k => t[k].over.length).map(k => `${lab[k]} เกิน ${MOIST_LIMIT}%: ${dd(t[k].over)}`).concat(kinds.filter(k => t[k].devDays.length).map(k => `${lab[k]} เบี่ยงเบน CCP 2B: ${dd(t[k].devDays)}`)).join(' · ')}</p>` : ''}
-      <p class="sub" style="margin:6px 0 0">ข้อกำหนด ความชื้นไม่เกิน ${MOIST_LIMIT}% · จากบันทึกตัด ${t.n} วันที่มีความชื้น</p>`
+      <p class="sub" style="margin:6px 0 0">ข้อกำหนด ความชื้นไม่เกิน ${MOIST_LIMIT}% · จากบันทึกตัด ${t.days} วันที่มีความชื้น</p>`
     : `<p class="sub" style="margin:0">ยังไม่มีความชื้นในเดือนนี้ — กรอกได้ในฟอร์มไลน์ตัด กลุ่ม "ความชื้น (CCP 2B)"</p>`;
   const cell = (x, k) => x.t[k].n ? `${mv(x.t[k].lo)} – ${mv(x.t[k].hi)}` : '<span class="sub">–</span>';
   return `<div class="grid2">
@@ -1623,7 +1625,7 @@ function moistDashHTML() {
     <div class="card"><h3>ความชื้นเส้นรายเดือน ${y}</h3><div class="tablewrap" style="max-height:340px"><table>
       <thead><tr><th>เดือน</th><th class="n">ก๋วยเตี๋ยว ต่ำสุด – สูงสุด</th><th class="n">หมี่ ต่ำสุด – สูงสุด</th><th class="n">CCP 2B</th><th class="n">วันที่วัด</th></tr></thead>
       <tbody>${year.map(x => `<tr ${x.ym === MONTH ? 'style="background:#EEF3F5;font-weight:600"' : ''}><td>${x.n}</td><td class="n">${cell(x, 'ก๋วยเตี๋ยว')}</td><td class="n">${cell(x, 'หมี่')}</td>
-        <td class="n">${ccp(['ก๋วยเตี๋ยว', 'หมี่', 'ผสม'].reduce((a, k) => a + x.t[k].ccp, 0), x.t.n)}</td><td class="n">${x.t.n || ''}</td></tr>`).join('')}</tbody></table></div>
+        <td class="n">${ccp(['ก๋วยเตี๋ยว', 'หมี่', 'ผสม'].reduce((a, k) => a + x.t[k].ccp, 0), x.t.n)}</td><td class="n">${x.t.days || ''}</td></tr>`).join('')}</tbody></table></div>
       <p class="sub" style="margin:8px 0 0">หน่วย % · ค่าที่เกิน ${MOIST_LIMIT}% เป็นสีแดง</p></div>
   </div>`;
 }
@@ -1899,7 +1901,7 @@ let TEMP_OLD = false; // Code.gs ก่อน v3.4 ยังไม่มีค�
 // ชีตยังไม่เก็บอุณหภูมิ (Code.gs เก่า) → เก็บค่าที่กรอกไว้ในเครื่องนี้ไว้ก่อน; เมื่อ Code.gs ใหม่แล้วส่งขึ้นชีตอีกครั้ง
 function keepTemps(old, ver) {
   let resend = 0;
-  [['steam', TEMP_KEYS, 3.5], ['cut', MOIST_KEYS, 3.4]].forEach(([line, keys, need]) => {
+  [['steam', TEMP_KEYS, 3.6], ['cut', MOIST_KEYS, 3.6]].forEach(([line, keys, need]) => {
     const byId = {}, srvOld = !(ver >= need); (old[line] || []).forEach(o => byId[o.id] = o);
     DB[line].forEach(r => {
       const o = byId[r.id]; if (!o || (o.updatedAt || '') !== (r.updatedAt || '')) return;
@@ -1987,7 +1989,7 @@ async function pull(force) {
     }
     const oldRecs = { steam: DB.steam || [], cut: DB.cut || [] };
     ORDER.forEach(k => DB[k] = j.data[k] || []); DB.orders = j.data.orders || [];
-    TEMP_OLD = !(Number(j.ver) >= 3.5); keepTemps(oldRecs, Number(j.ver) || 0);
+    TEMP_OLD = !(Number(j.ver) >= 3.6); keepTemps(oldRecs, Number(j.ver) || 0);
     if (j.data.so) { DB.so = normSO(j.data.so); if (SERVER_OLD) { SERVER_OLD = false; QUEUE.forEach(q => delete q.held); sySave(); setTimeout(flush, 50); } }
     else SERVER_OLD = true; // Code.gs เก่ายังไม่มีแท็บ SO — เก็บ SO ไว้ในเครื่องก่อน
     if (mine.length) { mine.forEach(([k, r]) => { DB[k].push(r); QUEUE.push({ action: 'upsert', line: k, record: r }); }); sySave(); setTimeout(flush, 50); toast('ส่งรายการที่บันทึกไว้ในเครื่องนี้ขึ้นชีต ' + mine.length + ' รายการ'); }
@@ -2003,7 +2005,7 @@ function syncStateHTML() {
   if (!SY.url) return '<span class="pill">ยังไม่เชื่อม</span> <span class="note">ข้อมูลเก็บเฉพาะในเครื่องนี้</span>' + err;
   const m = { ok: ['ok', 'เชื่อมแล้ว'], sending: ['warn', 'กำลังส่งข้อมูล'], offline: ['warn', 'ออฟไลน์'], error: ['bad', 'เชื่อมไม่ได้'], off: ['', 'กำลังเชื่อม…'] }[SST.s] || ['', ''];
   return `<span class="pill ${m[0]}">${m[1]}</span> ${SY.lastPull ? `<span class="note">ซิงก์ล่าสุด ${dmy(SY.lastPull.slice(0, 10))} ${hhmm(SY.lastPull)}</span>` : ''}
-    ${QUEUE.length ? ` <span class="note">· รอส่ง ${QUEUE.length} รายการ</span>` : ''}${TEMP_OLD ? '<p class="note" style="color:var(--bad);margin:6px 0 0">Code.gs ยังไม่ใช่ v3.5 — อุณหภูมิไลน์นึ่ง/ความชื้นไลน์ตัดที่กรอกจะเก็บไว้ในเครื่องนี้ก่อน อัปเดต Code.gs v3.5 แล้ว Deploy New version จึงจะขึ้นชีตและเห็นทุกเครื่อง</p>' : ''}${SST.msg ? `<p class="note" style="color:var(--bad);margin:6px 0 0">${esc(SST.msg)}</p>` : ''}`;
+    ${QUEUE.length ? ` <span class="note">· รอส่ง ${QUEUE.length} รายการ</span>` : ''}${TEMP_OLD ? '<p class="note" style="color:var(--bad);margin:6px 0 0">Code.gs ยังไม่ใช่ v3.6 — อุณหภูมิไลน์นึ่ง/ความชื้นไลน์ตัดที่กรอกจะเก็บไว้ในเครื่องนี้ก่อน อัปเดต Code.gs v3.6 แล้ว Deploy New version จึงจะขึ้นชีตและเห็นทุกเครื่อง</p>' : ''}${SST.msg ? `<p class="note" style="color:var(--bad);margin:6px 0 0">${esc(SST.msg)}</p>` : ''}`;
 }
 function syncCard() {
   return `<div class="card syncbox"><h3>เชื่อม Google Sheets</h3>
